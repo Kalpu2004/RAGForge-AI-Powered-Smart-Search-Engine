@@ -1,0 +1,1808 @@
+<!--<!DOCTYPE html>-->
+<!--<html lang="en">-->
+<!--<head>-->
+<!--  <meta charset="UTF-8">-->
+<!--  <title>RAGForge — HNSW + RAG</title>-->
+<!--  <link rel="preconnect" href="https://fonts.googleapis.com">-->
+<!--  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@300;400;500;600&display=swap" rel="stylesheet">-->
+<!--  <style>-->
+<!--    :root {-->
+<!--      &#45;&#45;bg:     #08050d;-->
+<!--      &#45;&#45;card:   #0e0917;-->
+<!--      &#45;&#45;border: #1b1230;-->
+<!--      &#45;&#45;cs:     #fb923c;-->
+<!--      &#45;&#45;math:   #34d399;-->
+<!--      &#45;&#45;food:   #60a5fa;-->
+<!--      &#45;&#45;sports: #facc15;-->
+<!--      &#45;&#45;accent: #f472b6;-->
+<!--      &#45;&#45;text:   #fce7f3;-->
+<!--      &#45;&#45;muted:  #5d3f72;-->
+<!--      &#45;&#45;red:    #f87171;-->
+<!--      &#45;&#45;green:  #4ade80;-->
+<!--    }-->
+<!--    * { box-sizing: border-box; margin: 0; padding: 0; }-->
+<!--    body {-->
+<!--      background: var(&#45;&#45;bg); color: var(&#45;&#45;text);-->
+<!--      font-family: 'Fira Code', 'Courier New', monospace;-->
+<!--      height: 100vh; overflow: hidden;-->
+<!--      display: flex; flex-direction: column;-->
+<!--    }-->
+
+<!--    /* ── HEADER ── */-->
+<!--    header {-->
+<!--      background: linear-gradient(90deg, #0e0519 0%, #120b1e 50%, #0e0519 100%);-->
+<!--      border-bottom: 1px solid #2d1640;-->
+<!--      padding: 10px 20px; display: flex; align-items: center; gap: 12px; flex-shrink: 0;-->
+<!--      position: relative; overflow: hidden;-->
+<!--    }-->
+<!--    header::before {-->
+<!--      content: '';-->
+<!--      position: absolute; inset: 0;-->
+<!--      background: radial-gradient(ellipse at 30% 50%, rgba(244,114,182,.08) 0%, transparent 60%),-->
+<!--                  radial-gradient(ellipse at 70% 50%, rgba(251,146,60,.06) 0%, transparent 60%);-->
+<!--      pointer-events: none;-->
+<!--    }-->
+<!--    header h1 {-->
+<!--      font-size: 17px; font-weight: 600; letter-spacing: 4px;-->
+<!--      background: linear-gradient(90deg, var(&#45;&#45;cs), var(&#45;&#45;accent), var(&#45;&#45;food));-->
+<!--      -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;-->
+<!--      position: relative;-->
+<!--    }-->
+<!--    .badge { font-size: 10px; padding: 2px 8px; border-radius: 10px; letter-spacing: 1px; border: 1px solid var(&#45;&#45;border); color: var(&#45;&#45;muted); }-->
+<!--    .badge.hl  { border-color: var(&#45;&#45;accent); color: var(&#45;&#45;accent); background: rgba(244,114,182,.12); }-->
+<!--    .badge.ok  { border-color: var(&#45;&#45;green);  color: var(&#45;&#45;green);  background: rgba(74,222,128,.10); }-->
+<!--    .badge.err { border-color: var(&#45;&#45;red);    color: var(&#45;&#45;red);    background: rgba(248,113,113,.10); }-->
+<!--    #statsLabel { margin-left: auto; font-size: 11px; color: var(&#45;&#45;muted); position: relative; }-->
+
+<!--    /* ── LAYOUT ── */-->
+<!--    .layout { display: flex; flex: 1; overflow: hidden; }-->
+<!--    .left-panel  { width: 260px; flex-shrink: 0; background: var(&#45;&#45;card); border-right: 1px solid var(&#45;&#45;border); overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 18px; }-->
+<!--    .center-panel{ flex: 1; position: relative; overflow: hidden; }-->
+<!--    #scatter     { display: block; width: 100%; height: 100%; }-->
+<!--    .right-panel { width: 360px; flex-shrink: 0; background: var(&#45;&#45;card); border-left: 1px solid var(&#45;&#45;border); display: flex; flex-direction: column; overflow: hidden; }-->
+
+<!--    /* ── TABS ── */-->
+<!--    .tabs { display: flex; border-bottom: 1px solid var(&#45;&#45;border); flex-shrink: 0; background: #0b0714; }-->
+<!--    .tab  { flex: 1; padding: 10px 6px; text-align: center; font-size: 10px; letter-spacing: 1px; cursor: pointer; color: var(&#45;&#45;muted); border-bottom: 2px solid transparent; transition: all .2s; }-->
+<!--    .tab.on { color: var(&#45;&#45;accent); border-bottom-color: var(&#45;&#45;accent); text-shadow: 0 0 12px rgba(244,114,182,.5); }-->
+<!--    .tab-content    { display: none; flex: 1; overflow-y: auto; padding: 16px; flex-direction: column; gap: 16px; }-->
+<!--    .tab-content.on { display: flex; }-->
+
+<!--    /* ── COMMON COMPONENTS ── */-->
+<!--    .sec { font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: var(&#45;&#45;muted); margin-bottom: 8px; }-->
+<!--    input[type=text], select, textarea {-->
+<!--      width: 100%; background: var(&#45;&#45;bg); border: 1px solid var(&#45;&#45;border); color: var(&#45;&#45;text);-->
+<!--      padding: 9px 11px; border-radius: 6px; font-family: inherit; font-size: 12px; outline: none; transition: border-color .2s, box-shadow .2s;-->
+<!--    }-->
+<!--    input[type=text]:focus, select:focus, textarea:focus {-->
+<!--      border-color: var(&#45;&#45;accent);-->
+<!--      box-shadow: 0 0 0 2px rgba(244,114,182,.12);-->
+<!--    }-->
+<!--    textarea { resize: vertical; min-height: 100px; line-height: 1.5; }-->
+<!--    select option { background: var(&#45;&#45;card); }-->
+<!--    input[type=range] { width: 100%; accent-color: var(&#45;&#45;accent); background: transparent; border: none; padding: 0; }-->
+<!--    button {-->
+<!--      width: 100%; padding: 9px 14px; border: none; border-radius: 6px; cursor: pointer;-->
+<!--      font-family: inherit; font-size: 12px; font-weight: 500; letter-spacing: .5px; transition: all .2s;-->
+<!--    }-->
+<!--    .btn-p { background: linear-gradient(135deg, var(&#45;&#45;accent), #c026d3); color: #fff; box-shadow: 0 0 18px rgba(244,114,182,.35); }-->
+<!--    .btn-p:hover  { box-shadow: 0 0 30px rgba(244,114,182,.6); transform: translateY(-1px); }-->
+<!--    .btn-p:disabled { opacity: .5; transform: none; cursor: wait; }-->
+<!--    .btn-s { background: var(&#45;&#45;border); color: var(&#45;&#45;text); }-->
+<!--    .btn-s:hover  { background: #261840; }-->
+<!--    .btn-s:disabled { opacity: .5; cursor: wait; }-->
+<!--    .btn-g { background: rgba(74,222,128,.12); color: var(&#45;&#45;green); border: 1px solid rgba(74,222,128,.3); }-->
+<!--    .btn-g:hover  { background: rgba(74,222,128,.22); }-->
+<!--    .btn-g:disabled { opacity: .5; cursor: wait; }-->
+
+<!--    .algo-row { display: flex; gap: 5px; }-->
+<!--    .algo-btn { flex: 1; padding: 7px 4px; border-radius: 6px; border: 1px solid var(&#45;&#45;border); background: var(&#45;&#45;bg); color: var(&#45;&#45;muted); font-size: 10px; cursor: pointer; text-align: center; transition: all .2s; letter-spacing: .5px; font-family: inherit; }-->
+<!--    .algo-btn.on { border-color: var(&#45;&#45;accent); color: var(&#45;&#45;accent); background: rgba(244,114,182,.12); box-shadow: 0 0 8px rgba(244,114,182,.15); }-->
+
+<!--    .legend { display: flex; flex-direction: column; gap: 5px; }-->
+<!--    .leg-row { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(&#45;&#45;muted); }-->
+<!--    .dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }-->
+
+<!--    /* ── RESULTS ── */-->
+<!--    .results { display: flex; flex-direction: column; gap: 7px; }-->
+<!--    .rcard { background: var(&#45;&#45;bg); border: 1px solid var(&#45;&#45;border); border-radius: 7px; padding: 10px 12px; animation: fadeUp .25s ease; transition: border-color .2s; }-->
+<!--    @keyframes fadeUp { from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)} }-->
+<!--    .rcard:hover { border-color: #301a44; }-->
+<!--    .rrank { font-size: 9px; color: var(&#45;&#45;muted); letter-spacing: 1px; margin-bottom: 3px; }-->
+<!--    .rmeta { font-size: 12px; line-height: 1.4; margin-bottom: 6px; }-->
+<!--    .rfoot { display: flex; align-items: center; justify-content: space-between; gap: 6px; }-->
+<!--    .rcat  { font-size: 9px; padding: 2px 7px; border-radius: 8px; letter-spacing: .5px; }-->
+<!--    .rdist { font-size: 10px; color: var(&#45;&#45;muted); flex: 1; text-align: right; }-->
+<!--    .del   { background: rgba(248,113,113,.12); color: var(&#45;&#45;red); border: 1px solid rgba(248,113,113,.25); border-radius: 4px; cursor: pointer; font-size: 10px; padding: 2px 7px; font-family: inherit; transition: background .2s; width: auto; }-->
+<!--    .del:hover { background: rgba(248,113,113,.28); }-->
+
+<!--    /* ── LATENCY / BENCH / LAYERS ── */-->
+<!--    .lat-big { font-size: 32px; font-weight: 600; color: var(&#45;&#45;cs); text-shadow: 0 0 22px rgba(251,146,60,.5); }-->
+<!--    .lat-sub { font-size: 11px; color: var(&#45;&#45;muted); margin-top: 2px; }-->
+<!--    .bench   { display: flex; flex-direction: column; gap: 9px; }-->
+<!--    .brow    { display: flex; flex-direction: column; gap: 3px; }-->
+<!--    .blabel  { display: flex; justify-content: space-between; font-size: 10px; }-->
+<!--    .btrack  { height: 7px; background: var(&#45;&#45;bg); border-radius: 4px; overflow: hidden; }-->
+<!--    .bfill   { height: 100%; border-radius: 4px; transition: width .5s ease; }-->
+<!--    .layers  { display: flex; flex-direction: column; gap: 5px; }-->
+<!--    .lrow    { display: flex; align-items: center; gap: 7px; font-size: 10px; }-->
+<!--    .lnum    { width: 18px; text-align: right; color: var(&#45;&#45;accent); }-->
+<!--    .ltrack  { flex: 1; height: 5px; background: var(&#45;&#45;bg); border-radius: 3px; overflow: hidden; }-->
+<!--    .lfill   { height: 100%; background: var(&#45;&#45;accent); border-radius: 3px; opacity: .75; transition: width .4s; }-->
+<!--    .lcount  { width: 80px; text-align: right; color: var(&#45;&#45;muted); }-->
+<!--    #vecCvs  { display: block; width: 100%; background: var(&#45;&#45;bg); border-radius: 5px; }-->
+
+<!--    /* ── DOCUMENT LIST ── */-->
+<!--    .doc-list { display: flex; flex-direction: column; gap: 7px; }-->
+<!--    .dcard { background: var(&#45;&#45;bg); border: 1px solid var(&#45;&#45;border); border-radius: 7px; padding: 10px 12px; animation: fadeUp .25s ease; }-->
+<!--    .dcard-title   { font-size: 12px; font-weight: 500; margin-bottom: 4px; color: var(&#45;&#45;green); }-->
+<!--    .dcard-preview { font-size: 10px; color: var(&#45;&#45;muted); line-height: 1.5; margin-bottom: 6px; }-->
+<!--    .dcard-foot    { display: flex; justify-content: space-between; align-items: center; }-->
+<!--    .dcard-words   { font-size: 9px; color: var(&#45;&#45;muted); }-->
+
+<!--    /* ── OLLAMA STATUS ── */-->
+<!--    .ollama-status     { background: var(&#45;&#45;bg); border: 1px solid var(&#45;&#45;border); border-radius: 7px; padding: 10px 12px; font-size: 11px; line-height: 1.6; }-->
+<!--    .ollama-status.ok  { border-color: rgba(74,222,128,.3); }-->
+<!--    .ollama-status.err { border-color: rgba(248,113,113,.3); }-->
+
+<!--    /* ── CHAT ── */-->
+<!--    .chat-history { display: flex; flex-direction: column; gap: 12px; }-->
+<!--    .chat-q { background: rgba(244,114,182,.1); border: 1px solid rgba(244,114,182,.25); border-radius: 7px; padding: 10px 12px; font-size: 12px; line-height: 1.5; }-->
+<!--    .chat-a { background: var(&#45;&#45;bg); border: 1px solid var(&#45;&#45;border); border-radius: 7px; padding: 12px; }-->
+<!--    .chat-a-label { font-size: 9px; letter-spacing: 2px; color: var(&#45;&#45;green); margin-bottom: 6px; }-->
+<!--    .chat-a-text  { font-size: 12px; line-height: 1.7; white-space: pre-wrap; }-->
+<!--    .chat-ctx     { margin-top: 10px; border-top: 1px solid var(&#45;&#45;border); padding-top: 8px; }-->
+<!--    .chat-ctx-label { font-size: 9px; letter-spacing: 1px; color: var(&#45;&#45;muted); margin-bottom: 6px; }-->
+<!--    .ctx-chip  { display: inline-block; font-size: 9px; padding: 2px 7px; border-radius: 10px; margin: 2px; background: rgba(244,114,182,.1); border: 1px solid rgba(244,114,182,.22); color: var(&#45;&#45;accent); cursor: pointer; }-->
+<!--    .ctx-chip:hover { background: rgba(244,114,182,.22); }-->
+<!--    .ctx-expand { display: none; font-size: 10px; color: var(&#45;&#45;muted); line-height: 1.5; margin-top: 6px; padding: 8px; background: #0c0618; border-radius: 5px; }-->
+<!--    .thinking   { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(&#45;&#45;muted); }-->
+<!--    .spinner    { width: 14px; height: 14px; border: 2px solid var(&#45;&#45;border); border-top-color: var(&#45;&#45;accent); border-radius: 50%; animation: spin .7s linear infinite; flex-shrink: 0; }-->
+<!--    @keyframes spin { to { transform: rotate(360deg); } }-->
+<!--    .typing::after { content: '▋'; animation: blink 1s step-end infinite; }-->
+<!--    @keyframes blink { 50% { opacity: 0; } }-->
+
+<!--    /* ── TOOLTIP ── */-->
+<!--    #tip { position: fixed; display: none; background: #130b20; border: 1px solid #2d1640; border-radius: 6px; padding: 7px 11px; font-size: 11px; pointer-events: none; max-width: 220px; z-index: 200; line-height: 1.5; box-shadow: 0 4px 20px rgba(0,0,0,.5); }-->
+
+<!--    ::-webkit-scrollbar { width: 3px; }-->
+<!--    ::-webkit-scrollbar-track { background: var(&#45;&#45;bg); }-->
+<!--    ::-webkit-scrollbar-thumb { background: #2d1640; border-radius: 2px; }-->
+<!--  </style>-->
+<!--</head>-->
+<!--<body>-->
+
+<!--<header>-->
+<!--  <h1>RAGForge-AI Powered Smart Search Engine</h1>-->
+<!--  <span class="badge hl">HNSW</span>-->
+<!--  <span class="badge">KD-TREE</span>-->
+<!--  <span class="badge">BRUTE FORCE</span>-->
+<!--  <span class="badge" id="ollamaBadge">OLLAMA…</span>-->
+<!--  <span id="statsLabel">loading…</span>-->
+<!--</header>-->
+
+<!--<div class="layout">-->
+
+<!--  &lt;!&ndash; ══ LEFT PANEL ══ &ndash;&gt;-->
+<!--  <div class="left-panel">-->
+<!--    <div>-->
+<!--      <div class="sec">Query (Demo Vectors)</div>-->
+<!--      <div style="display:flex;flex-direction:column;gap:6px">-->
+<!--        <input type="text" id="qInput" placeholder="binary tree, sushi, basketball…" />-->
+<!--        <button class="btn-p" onclick="runSearch()">⚡ SEARCH</button>-->
+<!--      </div>-->
+<!--    </div>-->
+<!--    <div>-->
+<!--      <div class="sec">Algorithm</div>-->
+<!--      <div class="algo-row">-->
+<!--        <div class="algo-btn on" data-algo="hnsw"      onclick="setAlgo(this)">HNSW</div>-->
+<!--        <div class="algo-btn"   data-algo="kdtree"     onclick="setAlgo(this)">KD-TREE</div>-->
+<!--        <div class="algo-btn"   data-algo="bruteforce" onclick="setAlgo(this)">BRUTE</div>-->
+<!--      </div>-->
+<!--    </div>-->
+<!--    <div>-->
+<!--      <div class="sec">Distance Metric</div>-->
+<!--      <select id="metric">-->
+<!--        <option value="cosine">Cosine Similarity</option>-->
+<!--        <option value="euclidean">Euclidean Distance</option>-->
+<!--        <option value="manhattan">Manhattan Distance</option>-->
+<!--      </select>-->
+<!--    </div>-->
+<!--    <div>-->
+<!--      <div class="sec">Top-K: <span id="kLabel">5</span></div>-->
+<!--      <input type="range" id="kSlider" min="1" max="10" value="5"-->
+<!--             oninput="document.getElementById('kLabel').textContent=this.value">-->
+<!--    </div>-->
+<!--    <div>-->
+<!--      <div class="sec">Category Legend</div>-->
+<!--      <div class="legend">-->
+<!--        <div class="leg-row"><div class="dot" style="background:var(&#45;&#45;cs);box-shadow:0 0 6px var(&#45;&#45;cs)"></div>CS / Algorithms</div>-->
+<!--        <div class="leg-row"><div class="dot" style="background:var(&#45;&#45;math);box-shadow:0 0 6px var(&#45;&#45;math)"></div>Mathematics</div>-->
+<!--        <div class="leg-row"><div class="dot" style="background:var(&#45;&#45;food);box-shadow:0 0 6px var(&#45;&#45;food)"></div>Food &amp; Cooking</div>-->
+<!--        <div class="leg-row"><div class="dot" style="background:var(&#45;&#45;sports);box-shadow:0 0 6px var(&#45;&#45;sports)"></div>Sports &amp; Games</div>-->
+<!--        <div class="leg-row"><div class="dot" style="background:var(&#45;&#45;green);box-shadow:0 0 6px var(&#45;&#45;green)"></div>Documents (RAG)</div>-->
+<!--      </div>-->
+<!--    </div>-->
+<!--    <div>-->
+<!--      <div class="sec">Insert Demo Vector</div>-->
+<!--      <div style="display:flex;flex-direction:column;gap:6px">-->
+<!--        <input type="text" id="addMeta" placeholder="Description…" />-->
+<!--        <select id="addCat">-->
+<!--          <option value="cs">CS / Algorithms</option>-->
+<!--          <option value="math">Mathematics</option>-->
+<!--          <option value="food">Food &amp; Cooking</option>-->
+<!--          <option value="sports">Sports &amp; Games</option>-->
+<!--        </select>-->
+<!--        <button class="btn-s" onclick="addVector()">+ INSERT</button>-->
+<!--      </div>-->
+<!--    </div>-->
+<!--    <div>-->
+<!--      <div class="sec">Benchmark</div>-->
+<!--      <button class="btn-s" onclick="runBenchmark()">▶ COMPARE ALL ALGOS</button>-->
+<!--    </div>-->
+<!--  </div>-->
+
+<!--  &lt;!&ndash; ══ CENTER: SCATTER PLOT ══ &ndash;&gt;-->
+<!--  <div class="center-panel"><canvas id="scatter"></canvas></div>-->
+
+<!--  &lt;!&ndash; ══ RIGHT PANEL: TABS ══ &ndash;&gt;-->
+<!--  <div class="right-panel">-->
+<!--    <div class="tabs">-->
+<!--      <div class="tab on"  onclick="switchTab('search')">SEARCH</div>-->
+<!--      <div class="tab"     onclick="switchTab('docs')">DOCUMENTS</div>-->
+<!--      <div class="tab"     onclick="switchTab('rag')">ASK AI</div>-->
+<!--    </div>-->
+
+<!--    &lt;!&ndash; TAB: SEARCH &ndash;&gt;-->
+<!--    <div class="tab-content on" id="tab-search">-->
+<!--      <div>-->
+<!--        <div class="sec">Search Latency</div>-->
+<!--        <div class="lat-big" id="latBig">—</div>-->
+<!--        <div class="lat-sub" id="latSub">No query yet</div>-->
+<!--      </div>-->
+<!--      <div>-->
+<!--        <div class="sec">Top Matches</div>-->
+<!--        <div class="results" id="results">-->
+<!--          <div style="color:var(&#45;&#45;muted);font-size:11px">Run a search to see results…</div>-->
+<!--        </div>-->
+<!--      </div>-->
+<!--      <div>-->
+<!--        <div class="sec">Query Embedding (16D)</div>-->
+<!--        <canvas id="vecCvs" height="76"></canvas>-->
+<!--      </div>-->
+<!--      <div id="benchSec" style="display:none">-->
+<!--        <div class="sec">Algorithm Comparison</div>-->
+<!--        <div class="bench" id="benchBars"></div>-->
+<!--      </div>-->
+<!--      <div>-->
+<!--        <div class="sec">HNSW Graph Layers</div>-->
+<!--        <div class="layers" id="layers">-->
+<!--          <div style="color:var(&#45;&#45;muted);font-size:11px">Loading…</div>-->
+<!--        </div>-->
+<!--      </div>-->
+<!--    </div>-->
+
+<!--    &lt;!&ndash; TAB: DOCUMENTS &ndash;&gt;-->
+<!--    <div class="tab-content" id="tab-docs">-->
+<!--      <div>-->
+<!--        <div class="sec">Ollama Status</div>-->
+<!--        <div class="ollama-status" id="ollamaStatus">Checking…</div>-->
+<!--      </div>-->
+<!--      <div>-->
+<!--        <div class="sec">Insert Document</div>-->
+<!--        <div style="display:flex;flex-direction:column;gap:8px">-->
+<!--          <input type="text" id="docTitle" placeholder="Document title / topic…" />-->
+<!--          <textarea id="docText" placeholder="Paste your notes, textbook excerpt, lecture content…&#10;&#10;Long text is automatically split into overlapping chunks and each chunk gets its own real embedding via Ollama's nomic-embed-text model."></textarea>-->
+<!--          <button class="btn-g" id="insertDocBtn" onclick="insertDocument()">⚡ EMBED &amp; INSERT</button>-->
+<!--          <div id="insertStatus" style="font-size:11px;color:var(&#45;&#45;muted)"></div>-->
+<!--        </div>-->
+<!--      </div>-->
+<!--      <div>-->
+<!--        <div class="sec">Stored Documents (<span id="docCountLabel">0</span>)</div>-->
+<!--        <div class="doc-list" id="docList">-->
+<!--          <div style="color:var(&#45;&#45;muted);font-size:11px">No documents yet. Insert some above.</div>-->
+<!--        </div>-->
+<!--      </div>-->
+<!--    </div>-->
+
+<!--    &lt;!&ndash; TAB: ASK AI (RAG) &ndash;&gt;-->
+<!--    <div class="tab-content" id="tab-rag">-->
+<!--      <div>-->
+<!--        <div class="sec">Ask a Question</div>-->
+<!--        <div style="display:flex;flex-direction:column;gap:8px">-->
+<!--          <textarea id="ragQuestion" rows="3" placeholder="What is dynamic programming?&#10;Explain the main idea of HNSW.&#10;How does the recipe differ from…"></textarea>-->
+<!--          <div style="display:flex;gap:6px">-->
+<!--            <select id="ragK" style="width:auto;flex-shrink:0">-->
+<!--              <option value="2">Top 2</option>-->
+<!--              <option value="3" selected>Top 3</option>-->
+<!--              <option value="5">Top 5</option>-->
+<!--            </select>-->
+<!--            <button class="btn-g" id="askBtn" onclick="askAI()" style="flex:1">🤖 ASK AI</button>-->
+<!--          </div>-->
+<!--          <div style="font-size:10px;color:var(&#45;&#45;muted)">Uses your inserted documents as context. Answers come from the local LLM.</div>-->
+<!--        </div>-->
+<!--      </div>-->
+<!--      <div>-->
+<!--        <div class="sec">Conversation</div>-->
+<!--        <div class="chat-history" id="chatHistory">-->
+<!--          <div style="color:var(&#45;&#45;muted);font-size:11px">Ask a question about your inserted documents…</div>-->
+<!--        </div>-->
+<!--      </div>-->
+<!--    </div>-->
+
+<!--  </div>&lt;!&ndash; end right-panel &ndash;&gt;-->
+<!--</div>&lt;!&ndash; end layout &ndash;&gt;-->
+
+<!--<div id="tip"></div>-->
+
+<!--<script>-->
+<!--  // ════════════════════════════════════════════════════════════-->
+<!--  //  CONSTANTS-->
+<!--  // ════════════════════════════════════════════════════════════-->
+<!--  const API  = `http://${location.hostname}:${location.port || 8080}`;-->
+<!--  const DIMS = 16;-->
+
+<!--  // ── Updated colour palette: Cosmic Rose ──────────────────────-->
+<!--  const COL = {-->
+<!--    cs:      '#fb923c',   // vibrant orange-->
+<!--    math:    '#34d399',   // emerald green-->
+<!--    food:    '#60a5fa',   // sky blue-->
+<!--    sports:  '#facc15',   // golden yellow-->
+<!--    doc:     '#4ade80',   // bright lime-->
+<!--    default: '#a78bba'    // soft lavender-->
+<!--  };-->
+
+<!--  const DIM_COL = [-->
+<!--    '#fb923c','#fb923c','#fb923c','#fb923c',   // dims 0-3  → CS (orange)-->
+<!--    '#34d399','#34d399','#34d399','#34d399',   // dims 4-7  → Math (emerald)-->
+<!--    '#60a5fa','#60a5fa','#60a5fa','#60a5fa',   // dims 8-11 → Food (blue)-->
+<!--    '#facc15','#facc15','#facc15','#facc15'    // dims 12-15→ Sports (gold)-->
+<!--  ];-->
+
+<!--  // ════════════════════════════════════════════════════════════-->
+<!--  //  STATE-->
+<!--  // ════════════════════════════════════════════════════════════-->
+<!--  let allItems = [], pcaPoints = [], hitIds = new Set(), queryPt = null;-->
+<!--  let hoverItem = null, pulse = 0, selAlgo = 'hnsw', searchResults = [];-->
+
+<!--  // ════════════════════════════════════════════════════════════-->
+<!--  //  TABS-->
+<!--  // ════════════════════════════════════════════════════════════-->
+<!--  function switchTab(name) {-->
+<!--    document.querySelectorAll('.tab').forEach((t,i) => {-->
+<!--      const names = ['search','docs','rag'];-->
+<!--      t.classList.toggle('on', names[i] === name);-->
+<!--    });-->
+<!--    document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('on'));-->
+<!--    document.getElementById('tab-' + name).classList.add('on');-->
+<!--    if (name === 'docs') loadDocList();-->
+<!--  }-->
+
+<!--  // ════════════════════════════════════════════════════════════-->
+<!--  //  TEXT → 16-D EMBEDDING (for demo vectors)-->
+<!--  // ════════════════════════════════════════════════════════════-->
+<!--  const KW = {-->
+<!--    cs:     ['algorithm','data','tree','graph','array','linked','hash','stack','queue','sort','binary','dynamic','programming','recursion','complexity','pointer','node','search','insert','bfs','dfs','heap','trie'],-->
+<!--    math:   ['calculus','matrix','probability','theorem','integral','derivative','linear','algebra','equation','function','prime','modular','combinatorics','permutation','eigenvalue','statistics','proof'],-->
+<!--    food:   ['food','pizza','sushi','ramen','pasta','recipe','cook','eat','restaurant','dish','ingredient','flavor','spice','noodle','bread','croissant','taco','fish','rice','soup'],-->
+<!--    sports: ['sport','basketball','football','tennis','chess','swim','game','play','score','team','athlete','competition','match','tournament','olympic','dribble','tackle','serve']-->
+<!--  };-->
+
+<!--  function textToEmbedding(text) {-->
+<!--    const t = text.toLowerCase(), ws = t.split(/\s+/);-->
+<!--    const s = {cs:0,math:0,food:0,sports:0};-->
+<!--    for (const w of ws)-->
+<!--      for (const [cat, kws] of Object.entries(KW))-->
+<!--        for (const kw of kws) if (w.includes(kw)||kw.startsWith(w)) { s[cat]+=0.35; break; }-->
+<!--    const mx = Math.max(...Object.values(s), 0.01);-->
+<!--    const n = v => Math.min(v/mx*0.88, 0.94);-->
+<!--    const jitter = () => (Math.random()-.5)*.04;-->
+<!--    const emb = new Array(16).fill(0.08);-->
+<!--    const fill = (i,score) => {-->
+<!--      if (score<.01) return;-->
+<!--      const b = n(score);-->
+<!--      emb[i]=Math.max(.05,b+jitter()); emb[i+1]=Math.max(.05,b+jitter());-->
+<!--      emb[i+2]=Math.max(.05,b*.92+jitter()); emb[i+3]=Math.max(.05,b*.87+jitter());-->
+<!--    };-->
+<!--    fill(0,s.cs); fill(4,s.math); fill(8,s.food); fill(12,s.sports);-->
+<!--    return emb;-->
+<!--  }-->
+
+<!--  // ════════════════════════════════════════════════════════════-->
+<!--  //  PCA-->
+<!--  // ════════════════════════════════════════════════════════════-->
+<!--  function pca2D(embs) {-->
+<!--    const n = embs.length, d = embs[0].length;-->
+<!--    if (n < 2) return embs.map(() => [0,0]);-->
+<!--    const mean = new Array(d).fill(0);-->
+<!--    for (const e of embs) for (let i=0;i<d;i++) mean[i]+=e[i]/n;-->
+<!--    const X = embs.map(e => e.map((v,i)=>v-mean[i]));-->
+<!--    function powerIter(X,excl) {-->
+<!--      let v = new Array(d).fill(0).map(()=>Math.random()-.5);-->
+<!--      if (excl) { let dot=v.reduce((s,vi,i)=>s+vi*excl[i],0); v=v.map((vi,i)=>vi-dot*excl[i]); }-->
+<!--      let nrm = Math.sqrt(v.reduce((s,vi)=>s+vi*vi,0));-->
+<!--      v = v.map(vi=>vi/nrm);-->
+<!--      for (let it=0;it<200;it++) {-->
+<!--        const Xv=X.map(xi=>xi.reduce((s,xij,j)=>s+xij*v[j],0));-->
+<!--        const nv=new Array(d).fill(0);-->
+<!--        for (let k=0;k<n;k++) for (let j=0;j<d;j++) nv[j]+=X[k][j]*Xv[k];-->
+<!--        if (excl) { let dot=nv.reduce((s,vi,i)=>s+vi*excl[i],0); for (let i=0;i<d;i++) nv[i]-=dot*excl[i]; }-->
+<!--        nrm=Math.sqrt(nv.reduce((s,vi)=>s+vi*vi,0));-->
+<!--        if (nrm<1e-10) break;-->
+<!--        const prev=v.slice(); v=nv.map(vi=>vi/nrm);-->
+<!--        if (v.reduce((s,vi,i)=>s+(vi-prev[i])**2,0)<1e-12) break;-->
+<!--      }-->
+<!--      return v;-->
+<!--    }-->
+<!--    const pc1=powerIter(X,null), pc2=powerIter(X,pc1);-->
+<!--    return X.map(x=>[x.reduce((s,v,i)=>s+v*pc1[i],0),x.reduce((s,v,i)=>s+v*pc2[i],0)]);-->
+<!--  }-->
+
+<!--  // ════════════════════════════════════════════════════════════-->
+<!--  //  SCATTER PLOT  — Cosmic Rose palette-->
+<!--  // ════════════════════════════════════════════════════════════-->
+<!--  const sc=document.getElementById('scatter'), ctx=sc.getContext('2d');-->
+<!--  let bounds={minX:-1,maxX:1,minY:-1,maxY:1};-->
+
+<!--  function resize() { const r=sc.parentElement.getBoundingClientRect(); sc.width=r.width; sc.height=r.height; }-->
+<!--  window.addEventListener('resize', resize);-->
+
+<!--  function w2c(wx,wy) {-->
+<!--    const P=70,W=sc.width,H=sc.height,rx=bounds.maxX-bounds.minX||1,ry=bounds.maxY-bounds.minY||1;-->
+<!--    return [P+((wx-bounds.minX)/rx)*(W-2*P), H-P-((wy-bounds.minY)/ry)*(H-2*P)];-->
+<!--  }-->
+
+<!--  function drawFrame() {-->
+<!--    ctx.clearRect(0,0,sc.width,sc.height);-->
+
+<!--    // ── background with subtle radial glow ──-->
+<!--    ctx.fillStyle='#663399'; ctx.fillRect(0,0,sc.width,sc.height);-->
+<!--    const bgGrd=ctx.createRadialGradient(sc.width*.5,sc.height*.5,0,sc.width*.5,sc.height*.5,sc.width*.55);-->
+<!--    bgGrd.addColorStop(0,'rgba(244,114,182,0.04)');-->
+<!--    bgGrd.addColorStop(0.5,'rgba(251,146,60,0.02)');-->
+<!--    bgGrd.addColorStop(1,'transparent');-->
+<!--    ctx.fillStyle=bgGrd; ctx.fillRect(0,0,sc.width,sc.height);-->
+
+<!--    // ── grid ──-->
+<!--    ctx.strokeStyle='#140a22'; ctx.lineWidth=1;-->
+<!--    for (let i=0;i<=8;i++) {-->
+<!--      const tx=70+(i/8)*(sc.width-140),ty=70+(i/8)*(sc.height-140);-->
+<!--      ctx.beginPath();ctx.moveTo(tx,70);ctx.lineTo(tx,sc.height-70);ctx.stroke();-->
+<!--      ctx.beginPath();ctx.moveTo(70,ty);ctx.lineTo(sc.width-70,ty);ctx.stroke();-->
+<!--    }-->
+
+<!--    // ── axis labels ──-->
+<!--    ctx.fillStyle='#2a1844'; ctx.font='11px Fira Code,monospace';-->
+<!--    ctx.fillText('PC₁ →',sc.width/2-40,sc.height-18);-->
+<!--    ctx.save();ctx.translate(18,sc.height/2+50);ctx.rotate(-Math.PI/2);ctx.fillText('PC₂ →',0,0);ctx.restore();-->
+<!--    ctx.fillStyle='#1e1035'; ctx.font='12px Fira Code,monospace';-->
+<!--    ctx.fillText('2D PCA Projection  ·  Semantic Space',80,28);-->
+
+<!--    // ── query connection lines ──-->
+<!--    if (queryPt && hitIds.size>0) {-->
+<!--      const [qx,qy]=w2c(queryPt.x,queryPt.y);-->
+<!--      for (const pt of pcaPoints) {-->
+<!--        if (!hitIds.has(pt.item.id)) continue;-->
+<!--        const [px,py]=w2c(pt.x,pt.y);-->
+<!--        ctx.strokeStyle='rgba(244,114,182,0.2)'; ctx.lineWidth=1; ctx.setLineDash([4,4]);-->
+<!--        ctx.beginPath();ctx.moveTo(qx,qy);ctx.lineTo(px,py);ctx.stroke();-->
+<!--        ctx.setLineDash([]);-->
+<!--      }-->
+<!--    }-->
+
+<!--    // ── data points ──-->
+<!--    for (const pt of pcaPoints) {-->
+<!--      const [cx,cy]=w2c(pt.x,pt.y);-->
+<!--      const col=COL[pt.item.category]||COL.default;-->
+<!--      const isHit=hitIds.has(pt.item.id), r=isHit?10:7;-->
+<!--      if (isHit) {-->
+<!--        const pr=r+7+Math.sin(pulse)*3.5;-->
+<!--        ctx.beginPath();ctx.arc(cx,cy,pr,0,2*Math.PI);-->
+<!--        ctx.strokeStyle=col+'66';ctx.lineWidth=1.5;ctx.stroke();-->
+<!--      }-->
+<!--      const grd=ctx.createRadialGradient(cx,cy,0,cx,cy,r*3.2);-->
+<!--      grd.addColorStop(0,col+(isHit?'cc':'88'));grd.addColorStop(1,'transparent');-->
+<!--      ctx.beginPath();ctx.arc(cx,cy,r*3.2,0,2*Math.PI);ctx.fillStyle=grd;ctx.fill();-->
+<!--      ctx.beginPath();ctx.arc(cx,cy,r,0,2*Math.PI);ctx.fillStyle=col;ctx.fill();-->
+<!--      if (hoverItem&&hoverItem.id===pt.item.id) {-->
+<!--        ctx.beginPath();ctx.arc(cx,cy,r+5,0,2*Math.PI);ctx.strokeStyle=col;ctx.lineWidth=1.5;ctx.stroke();-->
+<!--      }-->
+<!--    }-->
+
+<!--    // ── query star ──-->
+<!--    if (queryPt) {-->
+<!--      const [qx,qy]=w2c(queryPt.x,queryPt.y);-->
+<!--      ctx.save();ctx.translate(qx,qy);-->
+<!--      ctx.shadowColor='#f472b6';ctx.shadowBlur=22;-->
+<!--      ctx.beginPath();-->
+<!--      for (let i=0;i<10;i++){const a=(i*Math.PI/5)-Math.PI/2,rr=i%2===0?13:5;if(i===0)ctx.moveTo(Math.cos(a)*rr,Math.sin(a)*rr);else ctx.lineTo(Math.cos(a)*rr,Math.sin(a)*rr);}-->
+<!--      ctx.closePath();ctx.fillStyle='#f472b6';ctx.fill();-->
+<!--      ctx.shadowBlur=0;ctx.restore();-->
+<!--      ctx.fillStyle='#c07098';ctx.font='10px Fira Code,monospace';ctx.fillText('query',qx+16,qy+4);-->
+<!--    }-->
+
+<!--    if (!pcaPoints.length) {-->
+<!--      ctx.fillStyle='#2a1844';ctx.font='13px Fira Code,monospace';ctx.textAlign='center';-->
+<!--      ctx.fillText('Connecting to VectorDB…',sc.width/2,sc.height/2);ctx.textAlign='left';-->
+<!--    }-->
+<!--    pulse+=0.05;-->
+<!--    requestAnimationFrame(drawFrame);-->
+<!--  }-->
+
+<!--  sc.addEventListener('mousemove', e => {-->
+<!--    const rect=sc.getBoundingClientRect(),mx=e.clientX-rect.left,my=e.clientY-rect.top;-->
+<!--    hoverItem=null; let best=18;-->
+<!--    for (const pt of pcaPoints) {-->
+<!--      const [cx,cy]=w2c(pt.x,pt.y),d=Math.hypot(mx-cx,my-cy);-->
+<!--      if (d<best){best=d;hoverItem=pt.item;}-->
+<!--    }-->
+<!--    const tip=document.getElementById('tip');-->
+<!--    if (hoverItem) {-->
+<!--      const col=COL[hoverItem.category]||COL.default;-->
+<!--      tip.style.display='block';tip.style.left=(e.clientX+14)+'px';tip.style.top=(e.clientY-8)+'px';-->
+<!--      tip.innerHTML=`<span style="color:${col}">[${hoverItem.category}]</span><br>${hoverItem.metadata}`;-->
+<!--    } else tip.style.display='none';-->
+<!--  });-->
+<!--  sc.addEventListener('mouseleave',()=>{hoverItem=null;document.getElementById('tip').style.display='none';});-->
+
+<!--  // ════════════════════════════════════════════════════════════-->
+<!--  //  LOAD DEMO ITEMS-->
+<!--  // ════════════════════════════════════════════════════════════-->
+<!--  async function loadItems() {-->
+<!--    try {-->
+<!--      const r = await fetch(API+'/items');-->
+<!--      allItems = await r.json();-->
+<!--      if (allItems.length >= 2) {-->
+<!--        const coords = pca2D(allItems.map(v=>v.embedding));-->
+<!--        pcaPoints = allItems.map((item,i)=>({x:coords[i][0],y:coords[i][1],item}));-->
+<!--        let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;-->
+<!--        for (const p of pcaPoints){x0=Math.min(x0,p.x);x1=Math.max(x1,p.x);y0=Math.min(y0,p.y);y1=Math.max(y1,p.y);}-->
+<!--        const px=(x1-x0)*.18||.1,py=(y1-y0)*.18||.1;-->
+<!--        bounds={minX:x0-px,maxX:x1+px,minY:y0-py,maxY:y1+py};-->
+<!--      }-->
+<!--      document.getElementById('statsLabel').textContent=allItems.length+' vectors · '+DIMS+' dims';-->
+<!--    } catch(_) {}-->
+<!--  }-->
+
+<!--  // ════════════════════════════════════════════════════════════-->
+<!--  //  DEMO SEARCH-->
+<!--  // ════════════════════════════════════════════════════════════-->
+<!--  function setAlgo(el) {-->
+<!--    document.querySelectorAll('.algo-btn').forEach(b=>b.classList.remove('on'));-->
+<!--    el.classList.add('on'); selAlgo=el.dataset.algo;-->
+<!--  }-->
+
+<!--  async function runSearch() {-->
+<!--    const text=document.getElementById('qInput').value.trim(); if(!text)return;-->
+<!--    const emb=textToEmbedding(text),k=parseInt(document.getElementById('kSlider').value);-->
+<!--    const metric=document.getElementById('metric').value;-->
+<!--    const url=`${API}/search?v=${emb.join(',')}&k=${k}&metric=${metric}&algo=${selAlgo}`;-->
+<!--    try {-->
+<!--      const r=await fetch(url), data=await r.json();-->
+<!--      searchResults=data.results||[]; hitIds=new Set(searchResults.map(r=>r.id));-->
+<!--      const us=data.latencyUs||0;-->
+<!--      document.getElementById('latBig').textContent=us<1000?us+' μs':(us/1000).toFixed(2)+' ms';-->
+<!--      document.getElementById('latSub').textContent=selAlgo.toUpperCase()+'  ·  '+metric+'  ·  k='+k;-->
+<!--      if (searchResults.length>0){-->
+<!--        const allEmbs = allItems.map(v=>v.embedding);-->
+<!--        allEmbs.push(emb);-->
+<!--        const coords = pca2D(allEmbs);-->
+<!--        const qCoord = coords[coords.length-1];-->
+<!--        queryPt = {x: qCoord[0], y: qCoord[1]};-->
+<!--        pcaPoints = allItems.map((item,i)=>({x:coords[i][0],y:coords[i][1],item}));-->
+<!--        let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;-->
+<!--        for(const p of pcaPoints){x0=Math.min(x0,p.x);x1=Math.max(x1,p.x);y0=Math.min(y0,p.y);y1=Math.max(y1,p.y);}-->
+<!--        if(queryPt){x0=Math.min(x0,queryPt.x);x1=Math.max(x1,queryPt.x);y0=Math.min(y0,queryPt.y);y1=Math.max(y1,queryPt.y);}-->
+<!--        const px=(x1-x0)*.18||.1,py=(y1-y0)*.18||.1;-->
+<!--        bounds={minX:x0-px,maxX:x1+px,minY:y0-py,maxY:y1+py};-->
+<!--      }-->
+<!--      renderResults(searchResults); drawVecChart(emb);-->
+<!--    } catch(_){alert('Cannot reach server — is it running?');}-->
+<!--  }-->
+
+<!--  document.getElementById('qInput').addEventListener('keydown',e=>{if(e.key==='Enter')runSearch();});-->
+
+<!--  function renderResults(results) {-->
+<!--    if (!results||!results.length){document.getElementById('results').innerHTML='<div style="color:var(&#45;&#45;muted);font-size:11px">No results</div>';return;}-->
+<!--    document.getElementById('results').innerHTML=results.map((r,i)=>{-->
+<!--      const col=COL[r.category]||COL.default;-->
+<!--      return `<div class="rcard" onmouseenter="hoverItem={id:${r.id}}" onmouseleave="hoverItem=null">-->
+<!--        <div class="rrank">#${i+1} NEAREST</div>-->
+<!--        <div class="rmeta">${r.metadata}</div>-->
+<!--        <div class="rfoot">-->
+<!--          <span class="rcat" style="background:${col}18;color:${col};border:1px solid ${col}44">${r.category.toUpperCase()}</span>-->
+<!--          <span class="rdist">dist: ${r.distance.toFixed(5)}</span>-->
+<!--          <button class="del" onclick="deleteItem(${r.id})">✕</button>-->
+<!--        </div>-->
+<!--      </div>`;-->
+<!--    }).join('');-->
+<!--  }-->
+
+<!--  function drawVecChart(emb) {-->
+<!--    const vc=document.getElementById('vecCvs'),W=vc.parentElement.clientWidth;-->
+<!--    vc.width=W;const vx=vc.getContext('2d');-->
+<!--    vx.clearRect(0,0,W,76);vx.fillStyle='#08050d';vx.fillRect(0,0,W,76);-->
+<!--    const bw=(W-4)/DIMS;-->
+<!--    for (let i=0;i<DIMS;i++){-->
+<!--      const h=emb[i]*58,x=2+i*bw,col=DIM_COL[i];-->
+<!--      vx.shadowColor=col;vx.shadowBlur=6;vx.fillStyle=col+'bb';vx.fillRect(x+1,63-h,bw-2,h);-->
+<!--    }-->
+<!--    vx.shadowBlur=0;vx.font='8px monospace';vx.textAlign='center';-->
+<!--    [['CS',0],['MATH',4],['FOOD',8],['SPORT',12]].forEach(([lbl,gi],i)=>{-->
+<!--      vx.fillStyle=Object.values(COL)[i]+'88';vx.fillText(lbl,2+(gi+1.5)*bw,74);-->
+<!--    });-->
+<!--    vx.textAlign='left';-->
+<!--  }-->
+
+<!--  async function runBenchmark() {-->
+<!--    const text=document.getElementById('qInput').value.trim()||'binary tree algorithm';-->
+<!--    const emb=textToEmbedding(text),metric=document.getElementById('metric').value;-->
+<!--    try {-->
+<!--      const r=await fetch(`${API}/benchmark?v=${emb.join(',')}&k=5&metric=${metric}`);-->
+<!--      const d=await r.json();-->
+<!--      document.getElementById('benchSec').style.display='block';-->
+<!--      const mx=Math.max(d.bruteforceUs,d.kdtreeUs,d.hnswUs,1);-->
+<!--      document.getElementById('benchBars').innerHTML=[-->
+<!--        {lbl:'Brute Force', us:d.bruteforceUs, col:'#f87171'},   // coral red-->
+<!--        {lbl:'KD-Tree',     us:d.kdtreeUs,     col:'#60a5fa'},   // sky blue-->
+<!--        {lbl:'HNSW',        us:d.hnswUs,       col:'#f472b6'},   // hot pink-->
+<!--      ].map(({lbl,us,col})=>{-->
+<!--        const pct=Math.max((us/mx)*100,2),disp=us<1000?us+' μs':(us/1000).toFixed(2)+' ms';-->
+<!--        return `<div class="brow"><div class="blabel"><span style="color:${col}">${lbl}</span><span style="color:var(&#45;&#45;muted)">${disp}</span></div><div class="btrack"><div class="bfill" style="width:${pct}%;background:${col}"></div></div></div>`;-->
+<!--      }).join('');-->
+<!--    } catch(_) {}-->
+<!--  }-->
+
+<!--  async function loadHNSW() {-->
+<!--    try {-->
+<!--      const r=await fetch(API+'/hnsw-info'), d=await r.json();-->
+<!--      const maxN=d.nodesPerLayer[0]||1;-->
+<!--      document.getElementById('layers').innerHTML=d.nodesPerLayer.map((cnt,lyr)=>{-->
+<!--        const pct=Math.max((cnt/maxN)*100,2),edg=d.edgesPerLayer[lyr]||0;-->
+<!--        return `<div class="lrow"><div class="lnum">L${lyr}</div><div class="ltrack"><div class="lfill" style="width:${pct}%"></div></div><div class="lcount">${cnt}n · ${edg}e</div></div>`;-->
+<!--      }).join('')||'<div style="color:var(&#45;&#45;muted);font-size:11px">Empty</div>';-->
+<!--    } catch(_) {}-->
+<!--  }-->
+
+<!--  async function addVector() {-->
+<!--    const meta=document.getElementById('addMeta').value.trim(),cat=document.getElementById('addCat').value;-->
+<!--    if(!meta)return;-->
+<!--    const emb=textToEmbedding(meta+' '+cat);-->
+<!--    try {-->
+<!--      await fetch(API+'/insert',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({metadata:meta,category:cat,embedding:emb})});-->
+<!--      document.getElementById('addMeta').value='';-->
+<!--      await loadItems();loadHNSW();-->
+<!--    } catch(_) {}-->
+<!--  }-->
+
+<!--  async function deleteItem(id) {-->
+<!--    try {-->
+<!--      await fetch(`${API}/delete/${id}`,{method:'DELETE'});-->
+<!--      searchResults=searchResults.filter(r=>r.id!==id);hitIds.delete(id);-->
+<!--      renderResults(searchResults);await loadItems();loadHNSW();-->
+<!--    } catch(_) {}-->
+<!--  }-->
+
+<!--  // ════════════════════════════════════════════════════════════-->
+<!--  //  DOCUMENT MANAGEMENT-->
+<!--  // ════════════════════════════════════════════════════════════-->
+<!--  async function checkOllamaStatus() {-->
+<!--    try {-->
+<!--      const r=await fetch(API+'/status'), d=await r.json();-->
+<!--      const badge=document.getElementById('ollamaBadge');-->
+<!--      const box=document.getElementById('ollamaStatus');-->
+<!--      if (d.ollamaAvailable) {-->
+<!--        badge.className='badge ok'; badge.textContent='OLLAMA ✓';-->
+<!--        box.className='ollama-status ok';-->
+<!--        box.innerHTML=`<span style="color:var(&#45;&#45;green)">● Online</span><br>`+-->
+<!--          `Embed: <span style="color:var(&#45;&#45;accent)">${d.embedModel}</span><br>`+-->
+<!--          `Generate: <span style="color:var(&#45;&#45;accent)">${d.genModel}</span><br>`+-->
+<!--          `Dims: <span style="color:var(&#45;&#45;muted)">${d.docDims||'(first insert sets this)'}</span><br>`+-->
+<!--          `Documents: <span style="color:var(&#45;&#45;text)">${d.docCount}</span>`;-->
+<!--      } else {-->
+<!--        badge.className='badge err'; badge.textContent='OLLAMA ✗';-->
+<!--        box.className='ollama-status err';-->
+<!--        box.innerHTML=`<span style="color:var(&#45;&#45;red)">● Offline</span><br><br>`+-->
+<!--          `To enable RAG features:<br>`+-->
+<!--          `<span style="color:var(&#45;&#45;muted)">1. Install from ollama.com<br>`+-->
+<!--          `2. ollama pull nomic-embed-text<br>`+-->
+<!--          `3. ollama pull llama3.2</span>`;-->
+<!--      }-->
+<!--    } catch(_) {}-->
+<!--  }-->
+
+<!--  async function insertDocument() {-->
+<!--    const title=document.getElementById('docTitle').value.trim();-->
+<!--    const text=document.getElementById('docText').value.trim();-->
+<!--    const btn=document.getElementById('insertDocBtn');-->
+<!--    const status=document.getElementById('insertStatus');-->
+<!--    if(!title||!text){status.textContent='⚠ Need both a title and text.';return;}-->
+
+<!--    btn.disabled=true; btn.textContent='Embedding…';-->
+<!--    status.innerHTML='<span style="color:var(&#45;&#45;muted)">Calling Ollama nomic-embed-text…</span>';-->
+
+<!--    try {-->
+<!--      const r=await fetch(API+'/doc/insert',{-->
+<!--        method:'POST', headers:{'Content-Type':'application/json'},-->
+<!--        body:JSON.stringify({title,text})-->
+<!--      });-->
+<!--      const d=await r.json();-->
+<!--      if (d.error) {-->
+<!--        status.innerHTML=`<span style="color:var(&#45;&#45;red)">✗ ${d.error}</span>`;-->
+<!--      } else {-->
+<!--        status.innerHTML=`<span style="color:var(&#45;&#45;green)">✓ Inserted ${d.chunks} chunk(s) · ${d.dims}D embeddings</span>`;-->
+<!--        document.getElementById('docTitle').value='';-->
+<!--        document.getElementById('docText').value='';-->
+<!--        const emb16 = textToEmbedding(title + ' ' + text);-->
+<!--        fetch(API+'/insert', {-->
+<!--          method:'POST', headers:{'Content-Type':'application/json'},-->
+<!--          body:JSON.stringify({metadata: title, category: 'doc', embedding: emb16})-->
+<!--        }).then(() => { loadItems().then(loadHNSW); });-->
+<!--        loadDocList(); checkOllamaStatus();-->
+<!--      }-->
+<!--    } catch(_) {-->
+<!--      status.innerHTML='<span style="color:var(&#45;&#45;red)">✗ Server error</span>';-->
+<!--    }-->
+<!--    btn.disabled=false; btn.textContent='⚡ EMBED & INSERT';-->
+<!--  }-->
+
+<!--  async function loadDocList() {-->
+<!--    try {-->
+<!--      const r=await fetch(API+'/doc/list'), docs=await r.json();-->
+<!--      document.getElementById('docCountLabel').textContent=docs.length;-->
+<!--      if (!docs.length) {-->
+<!--        document.getElementById('docList').innerHTML='<div style="color:var(&#45;&#45;muted);font-size:11px">No documents yet.</div>';-->
+<!--        return;-->
+<!--      }-->
+<!--      document.getElementById('docList').innerHTML=docs.map(d=>`-->
+<!--        <div class="dcard">-->
+<!--          <div class="dcard-title">${d.title}</div>-->
+<!--          <div class="dcard-preview">${d.preview}</div>-->
+<!--          <div class="dcard-foot">-->
+<!--            <span class="dcard-words">${d.words} words</span>-->
+<!--            <button class="del" onclick="deleteDoc(${d.id})">✕</button>-->
+<!--          </div>-->
+<!--        </div>`).join('');-->
+<!--    } catch(_) {}-->
+<!--  }-->
+
+<!--  async function deleteDoc(id) {-->
+<!--    try {-->
+<!--      await fetch(`${API}/doc/delete/${id}`,{method:'DELETE'});-->
+<!--      loadDocList(); checkOllamaStatus();-->
+<!--    } catch(_) {}-->
+<!--  }-->
+
+<!--  // ════════════════════════════════════════════════════════════-->
+<!--  //  RAG  — Ask AI-->
+<!--  // ════════════════════════════════════════════════════════════-->
+<!--  document.getElementById('ragQuestion').addEventListener('keydown',e=>{-->
+<!--    if(e.key==='Enter'&&e.ctrlKey)askAI();-->
+<!--  });-->
+
+<!--  async function askAI() {-->
+<!--    const question=document.getElementById('ragQuestion').value.trim();-->
+<!--    if(!question)return;-->
+<!--    const k=parseInt(document.getElementById('ragK').value);-->
+<!--    const btn=document.getElementById('askBtn');-->
+<!--    btn.disabled=true; btn.textContent='Thinking…';-->
+
+<!--    const history=document.getElementById('chatHistory');-->
+<!--    history.innerHTML='';-->
+
+<!--    const qDiv=document.createElement('div'); qDiv.className='chat-q';-->
+<!--    qDiv.textContent=question; history.appendChild(qDiv);-->
+
+<!--    const thinkDiv=document.createElement('div'); thinkDiv.className='thinking';-->
+<!--    thinkDiv.innerHTML='<div class="spinner"></div>Retrieving context & generating answer…';-->
+<!--    history.appendChild(thinkDiv);-->
+<!--    history.scrollTop=history.scrollHeight;-->
+
+<!--    fetch(API+'/doc/search', {-->
+<!--      method: 'POST', headers: {'Content-Type': 'application/json'},-->
+<!--      body: JSON.stringify({question, k})-->
+<!--    })-->
+<!--    .then(res=>res.json())-->
+<!--    .then(data => {-->
+<!--      if (data.contexts && data.contexts.length > 0) {-->
+<!--        hitIds = new Set();-->
+<!--        let sx=0, sy=0, sw=0;-->
+<!--        data.contexts.forEach((ctx, i) => {-->
+<!--          const pt = pcaPoints.find(p => p.item.category === 'doc' && ctx.title.startsWith(p.item.metadata));-->
+<!--          if (pt) {-->
+<!--            hitIds.add(pt.item.id);-->
+<!--            const w = 1/(i+1); sx += pt.x*w; sy += pt.y*w; sw += w;-->
+<!--          }-->
+<!--        });-->
+<!--        if (sw > 0) queryPt = {x: sx/sw, y: sy/sw};-->
+<!--      } else {-->
+<!--        hitIds = new Set();-->
+<!--        const emb16 = textToEmbedding(question);-->
+<!--        fetch(`${API}/search?v=${emb16.join(',')}&k=3&metric=cosine&algo=hnsw`)-->
+<!--          .then(res2=>res2.json())-->
+<!--          .then(data2 => {-->
+<!--            if (data2.results && data2.results.length>0) {-->
+<!--              let sx=0,sy=0,sw=0;-->
+<!--              for (let i=0;i<Math.min(3,data2.results.length);i++) {-->
+<!--                const pt=pcaPoints.find(p=>p.item.id===data2.results[i].id);-->
+<!--                if(pt){const w=1/(i+1);sx+=pt.x*w;sy+=pt.y*w;sw+=w;}-->
+<!--              }-->
+<!--              if(sw>0) queryPt={x:sx/sw,y:sy/sw};-->
+<!--            }-->
+<!--          }).catch(()=>{});-->
+<!--      }-->
+<!--    }).catch(()=>{});-->
+
+<!--    try {-->
+<!--      const r=await fetch(API+'/doc/ask',{-->
+<!--        method:'POST', headers:{'Content-Type':'application/json'},-->
+<!--        body:JSON.stringify({question,k})-->
+<!--      });-->
+<!--      const d=await r.json();-->
+<!--      thinkDiv.remove();-->
+
+<!--      const aDiv=document.createElement('div'); aDiv.className='chat-a';-->
+
+<!--      if (d.error) {-->
+<!--        aDiv.innerHTML=`<div class="chat-a-label">ERROR</div><div class="chat-a-text" style="color:var(&#45;&#45;red)">${d.error}</div>`;-->
+<!--      } else {-->
+<!--        aDiv.innerHTML=`<div class="chat-a-label">🤖 ${d.model||'llm'}</div>`+-->
+<!--          `<div class="chat-a-text" id="typeTarget"></div>`+-->
+<!--          `<div class="chat-ctx">`+-->
+<!--            `<div class="chat-ctx-label">RETRIEVED CONTEXT (${d.contexts.length} chunks)</div>`+-->
+<!--            d.contexts.map((c,i)=>`<span class="ctx-chip" onclick="toggleCtx(${i})">#${i+1} ${c.title} · ${c.distance.toFixed(3)}</span>`+-->
+<!--              `<div class="ctx-expand" id="ctx-${i}">${c.text}</div>`).join('')+-->
+<!--          `</div>`;-->
+<!--        history.appendChild(aDiv);-->
+
+<!--        const target=aDiv.querySelector('#typeTarget');-->
+<!--        target.classList.add('typing');-->
+<!--        const full=d.answer; let i=0;-->
+<!--        const timer=setInterval(()=>{-->
+<!--          if(i>=full.length){clearInterval(timer);target.classList.remove('typing');return;}-->
+<!--          const chunk=full.slice(i,i+3); target.textContent+=chunk; i+=3;-->
+<!--          history.scrollTop=history.scrollHeight;-->
+<!--        },18);-->
+<!--      }-->
+
+<!--      if (!d.error) { /* already appended above */ }-->
+<!--      else history.appendChild(aDiv);-->
+
+<!--    } catch(e) {-->
+<!--      thinkDiv.remove();-->
+<!--      const err=document.createElement('div');err.className='chat-a';-->
+<!--      err.innerHTML='<div class="chat-a-label">ERROR</div><div class="chat-a-text" style="color:var(&#45;&#45;red)">Server error — is the backend running?</div>';-->
+<!--      history.appendChild(err);-->
+<!--    }-->
+
+<!--    document.getElementById('ragQuestion').value='';-->
+<!--    btn.disabled=false; btn.textContent='🤖 ASK AI';-->
+<!--    history.scrollTop=history.scrollHeight;-->
+<!--  }-->
+
+<!--  function toggleCtx(i) {-->
+<!--    const el=document.getElementById('ctx-'+i);-->
+<!--    el.style.display=el.style.display==='block'?'none':'block';-->
+<!--  }-->
+
+<!--  // ════════════════════════════════════════════════════════════-->
+<!--  //  BOOT-->
+<!--  // ════════════════════════════════════════════════════════════-->
+<!--  resize(); drawFrame();-->
+<!--  loadItems().then(loadHNSW);-->
+<!--  checkOllamaStatus();-->
+<!--</script>-->
+<!--</body>-->
+<!--</html>-->
+
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RAGForge — AI Powered Smart Search Engine</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400;1,600&family=Montserrat:wght@300;400;500;600;700&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+          --gold:       #c9a84c;
+          --gold-light: #e8c96d;
+          --gold-dim:   rgba(201,168,76,0.15);
+          --gold-border:rgba(201,168,76,0.28);
+          --ink:        #060610;
+          --panel:      rgba(7,7,14,0.85);
+          --glass:      rgba(255,255,255,0.035);
+          --glass2:     rgba(255,255,255,0.06);
+          --border:     rgba(255,255,255,0.07);
+          --border2:    rgba(255,255,255,0.12);
+          --text:       #f0ede6;
+          --text2:      rgba(240,237,230,0.52);
+          --text3:      rgba(240,237,230,0.22);
+          --cyan:       #34d4e8;
+          --violet:     #b48af7;
+          --rose:       #f87171;
+          --sage:       #6ee7b7;
+          --cs:     #34d4e8;
+          --math:   #b48af7;
+          --food:   #f5c842;
+          --sports: #6ee7b7;
+        }
+        *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+        html,body{height:100%;overflow:hidden}
+        body{
+          background:var(--ink);color:var(--text);
+          font-family:'Montserrat',sans-serif;font-size:12px;
+          display:flex;flex-direction:column;
+        }
+
+        /* ── ANIMATED BG ── */
+        .bg{
+          position:fixed;inset:0;z-index:0;
+          background:
+            radial-gradient(ellipse 70% 55% at 15% 85%, rgba(201,168,76,0.055) 0%,transparent 55%),
+            radial-gradient(ellipse 55% 70% at 88% 12%, rgba(52,212,232,0.038) 0%,transparent 52%),
+            radial-gradient(ellipse 100% 100% at 50% 50%, #0c0c1a 0%,#07070f 55%,#030308 100%);
+        }
+        .bg::after{
+          content:'';position:absolute;inset:0;
+          background-image:
+            linear-gradient(rgba(201,168,76,0.022) 1px,transparent 1px),
+            linear-gradient(90deg,rgba(201,168,76,0.022) 1px,transparent 1px);
+          background-size:56px 56px;
+          mask-image:radial-gradient(ellipse 85% 85% at 50% 50%,black 20%,transparent 100%);
+        }
+
+        /* ── HEADER ── */
+        header{
+          position:relative;z-index:100;
+          height:62px;display:flex;align-items:center;
+          padding:0 30px;gap:0;
+          background:rgba(5,5,11,0.75);
+          backdrop-filter:blur(28px) saturate(1.5);
+          border-bottom:1px solid var(--border);
+          flex-shrink:0;
+        }
+
+        .logo{display:flex;align-items:center;gap:13px;flex-shrink:0;margin-right:auto;}
+        .logo-mark{
+          width:38px;height:38px;border-radius:10px;
+          background:linear-gradient(140deg,var(--gold-light) 0%,var(--gold) 50%,#7a5c10 100%);
+          display:flex;align-items:center;justify-content:center;
+          box-shadow:0 0 22px rgba(201,168,76,0.28),inset 0 1px 0 rgba(255,255,255,0.25);
+          flex-shrink:0;
+        }
+        .logo-mark svg{width:19px;height:19px;}
+        .logo-name{
+          font-family:'Montserrat',sans-serif;
+          font-size:15px;font-weight:700;
+          letter-spacing:0.19em;text-transform:uppercase;color:var(--text);
+        }
+        .logo-tagline{
+          font-family:'Cormorant Garamond',serif;
+          font-size:11.5px;font-weight:300;font-style:italic;
+          color:var(--gold);letter-spacing:0.06em;margin-top:1px;
+        }
+
+        /* nav */
+        .nav{display:flex;align-items:center;}
+        .nav-item{
+          padding:0 24px;height:62px;
+          display:flex;align-items:center;
+          font-size:9.5px;font-weight:700;
+          letter-spacing:0.2em;text-transform:uppercase;
+          color:var(--text3);cursor:pointer;
+          border-bottom:2px solid transparent;
+          transition:all .22s;position:relative;
+          margin-bottom:-1px;
+        }
+        .nav-item:hover{color:var(--text2);}
+        .nav-item.on{color:var(--gold);border-bottom-color:var(--gold);}
+        .nav-item.on::before{
+          content:'';position:absolute;bottom:-1px;left:10%;right:10%;height:1px;
+          background:linear-gradient(90deg,transparent,rgba(201,168,76,0.6),transparent);
+        }
+
+        /* right pills */
+        .h-right{display:flex;align-items:center;gap:10px;margin-left:auto;}
+        .spill{
+          display:flex;align-items:center;gap:6px;
+          padding:5px 13px;border-radius:20px;
+          border:1px solid var(--border2);background:var(--glass);
+          font-family:'JetBrains Mono',monospace;
+          font-size:9.5px;letter-spacing:0.04em;color:var(--text2);
+        }
+        .spill .pip{width:5px;height:5px;border-radius:50%;background:var(--text3);flex-shrink:0;}
+        .spill.ok .pip{background:var(--sage);box-shadow:0 0 6px var(--sage);}
+        .spill.err .pip{background:var(--rose);box-shadow:0 0 6px var(--rose);}
+        .spill.warn .pip{background:var(--gold);box-shadow:0 0 6px var(--gold);}
+        #statsLabel{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--text3);}
+
+        /* ── LAYOUT ── */
+        .body{position:relative;z-index:1;display:flex;flex:1;overflow:hidden;height:calc(100vh - 62px);}
+
+        /* ── SIDEBAR ── */
+        .sidebar{
+          width:265px;flex-shrink:0;
+          background:var(--panel);backdrop-filter:blur(20px);
+          border-right:1px solid var(--border);
+          overflow-y:auto;padding:22px 17px;
+          display:flex;flex-direction:column;gap:22px;
+        }
+        .sidebar::-webkit-scrollbar{width:2px;}
+        .sidebar::-webkit-scrollbar-thumb{background:var(--gold-border);border-radius:2px;}
+
+        /* section heading */
+        .sh{display:flex;align-items:center;gap:9px;margin-bottom:11px;}
+        .sh-line{flex:1;height:1px;background:linear-gradient(90deg,rgba(201,168,76,0.25),transparent);}
+        .sh-text{
+          font-size:8.5px;font-weight:700;letter-spacing:0.22em;
+          text-transform:uppercase;color:var(--gold);flex-shrink:0;
+        }
+
+        /* inputs */
+        input[type=text],select,textarea{
+          width:100%;background:rgba(255,255,255,0.028);
+          border:1px solid var(--border2);color:var(--text);
+          padding:9px 12px;border-radius:6px;
+          font-family:'Montserrat',sans-serif;font-size:11.5px;
+          outline:none;transition:all .2s;
+        }
+        input[type=text]:focus,select:focus,textarea:focus{
+          border-color:var(--gold-border);background:rgba(201,168,76,0.04);
+          box-shadow:0 0 0 3px rgba(201,168,76,0.07);
+        }
+        input::placeholder,textarea::placeholder{color:var(--text3);font-style:italic;}
+        select option{background:#0c0c1a;}
+        textarea{resize:vertical;min-height:90px;line-height:1.55;font-size:11.5px;}
+
+        input[type=range]{
+          -webkit-appearance:none;width:100%;
+          height:3px;border-radius:2px;border:none;padding:0;outline:none;
+          background:linear-gradient(90deg,var(--gold) 50%,rgba(255,255,255,0.08) 50%);
+        }
+        input[type=range]::-webkit-slider-thumb{
+          -webkit-appearance:none;width:14px;height:14px;border-radius:50%;
+          background:radial-gradient(circle at 38% 32%,#f5d97a,var(--gold));
+          cursor:pointer;border:2px solid var(--ink);
+          box-shadow:0 0 12px rgba(201,168,76,0.5);
+        }
+
+        /* buttons */
+        button{
+          width:100%;padding:10px 14px;border:none;border-radius:6px;cursor:pointer;
+          font-family:'Montserrat',sans-serif;font-size:10.5px;font-weight:700;
+          letter-spacing:0.14em;text-transform:uppercase;transition:all .22s;
+        }
+        .btn-gold{
+          background:linear-gradient(135deg,var(--gold-light) 0%,var(--gold) 55%,#8b6914 100%);
+          color:#150f00;
+          box-shadow:0 4px 22px rgba(201,168,76,0.2),inset 0 1px 0 rgba(255,255,255,0.22);
+        }
+        .btn-gold:hover{box-shadow:0 6px 32px rgba(201,168,76,0.42);transform:translateY(-1px);}
+        .btn-gold:active{transform:translateY(0);}
+        .btn-gold:disabled{opacity:0.4;transform:none;cursor:wait;}
+        .btn-ghost{background:transparent;color:var(--text2);border:1px solid var(--border2);}
+        .btn-ghost:hover{background:var(--glass2);color:var(--text);border-color:var(--gold-border);}
+        .btn-ghost:disabled{opacity:0.4;cursor:wait;}
+        .btn-sage{background:rgba(110,231,183,0.09);color:var(--sage);border:1px solid rgba(110,231,183,0.22);}
+        .btn-sage:hover{background:rgba(110,231,183,0.17);}
+        .btn-sage:disabled{opacity:0.4;cursor:wait;}
+
+        /* algo pills */
+        .algo-row{display:flex;gap:5px;}
+        .algo-btn{
+          flex:1;padding:8px 4px;border-radius:6px;
+          border:1px solid var(--border);background:transparent;
+          color:var(--text3);font-size:9px;font-weight:700;cursor:pointer;
+          text-align:center;letter-spacing:0.1em;text-transform:uppercase;
+          font-family:'Montserrat',sans-serif;transition:all .2s;
+        }
+        .algo-btn.on{border-color:var(--gold-border);color:var(--gold);background:var(--gold-dim);}
+
+        /* legend */
+        .legend{display:flex;flex-direction:column;gap:8px;}
+        .leg-row{display:flex;align-items:center;gap:10px;font-size:11px;color:var(--text2);}
+        .leg-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;box-shadow:0 0 7px currentColor;}
+
+        /* ── CENTER CANVAS ── */
+        .center{flex:1;position:relative;overflow:hidden;}
+        #scatter{display:block;width:100%;height:100%;}
+        /* corner brackets */
+        .center::before,.center::after{
+          content:'';position:absolute;z-index:2;
+          width:38px;height:38px;pointer-events:none;
+        }
+        .center::before{top:18px;left:18px;border-top:1px solid var(--gold-border);border-left:1px solid var(--gold-border);}
+        .center::after{bottom:18px;right:18px;border-bottom:1px solid var(--gold-border);border-right:1px solid var(--gold-border);}
+
+        /* ── RIGHT PANEL ── */
+        .right{
+          width:352px;flex-shrink:0;
+          background:var(--panel);backdrop-filter:blur(20px);
+          border-left:1px solid var(--border);
+          display:flex;flex-direction:column;overflow:hidden;
+        }
+
+        /* tabs */
+        .tabs{display:flex;border-bottom:1px solid var(--border);flex-shrink:0;}
+        .tab{
+          flex:1;padding:16px 6px 13px;text-align:center;
+          font-size:9px;font-weight:700;letter-spacing:0.19em;text-transform:uppercase;
+          cursor:pointer;color:var(--text3);
+          border-bottom:2px solid transparent;
+          transition:all .22s;margin-bottom:-1px;
+          font-family:'Montserrat',sans-serif;
+        }
+        .tab:hover{color:var(--text2);}
+        .tab.on{color:var(--gold);border-bottom-color:var(--gold);}
+
+        .tab-content{
+          display:none;flex:1;overflow-y:auto;
+          padding:20px 17px;flex-direction:column;gap:20px;
+        }
+        .tab-content.on{display:flex;}
+        .tab-content::-webkit-scrollbar{width:2px;}
+        .tab-content::-webkit-scrollbar-thumb{background:var(--gold-border);border-radius:2px;}
+
+        /* latency block */
+        .lat-block{
+          background:var(--glass);border:1px solid var(--border);
+          border-left:2px solid var(--gold);border-radius:8px;
+          padding:16px 18px;position:relative;overflow:hidden;
+        }
+        .lat-block::before{
+          content:'';position:absolute;inset:0;
+          background:linear-gradient(135deg,rgba(201,168,76,0.045) 0%,transparent 55%);
+          pointer-events:none;
+        }
+        .lat-num{
+          font-family:'Cormorant Garamond',serif;
+          font-size:46px;font-weight:300;line-height:1;
+          color:var(--gold-light);letter-spacing:-0.02em;
+        }
+        .lat-unit{font-size:20px;color:rgba(201,168,76,0.45);margin-left:3px;}
+        .lat-meta{
+          font-family:'JetBrains Mono',monospace;
+          font-size:9.5px;color:var(--text3);margin-top:6px;letter-spacing:0.04em;
+        }
+
+        /* result cards */
+        .results{display:flex;flex-direction:column;gap:8px;}
+        .rcard{
+          background:var(--glass);border:1px solid var(--border);
+          border-radius:8px;padding:12px 14px;
+          animation:fadeUp .22s ease;transition:border-color .2s,background .2s;cursor:default;
+        }
+        @keyframes fadeUp{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:translateY(0)}}
+        .rcard:hover{border-color:var(--gold-border);background:rgba(201,168,76,0.025);}
+        .rrank{font-family:'JetBrains Mono',monospace;font-size:8.5px;letter-spacing:0.15em;color:var(--text3);margin-bottom:5px;text-transform:uppercase;}
+        .rmeta{font-size:12.5px;line-height:1.45;margin-bottom:8px;color:var(--text);}
+        .rfoot{display:flex;align-items:center;gap:8px;}
+        .rcat{font-family:'JetBrains Mono',monospace;font-size:8.5px;padding:2px 8px;border-radius:20px;letter-spacing:0.06em;text-transform:uppercase;flex-shrink:0;}
+        .rdist{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--text3);flex:1;text-align:right;}
+        .del{background:rgba(248,113,113,0.08);color:var(--rose);border:1px solid rgba(248,113,113,0.2);border-radius:5px;cursor:pointer;font-size:10px;padding:3px 8px;font-family:inherit;transition:background .2s;width:auto;flex-shrink:0;}
+        .del:hover{background:rgba(248,113,113,0.2);}
+
+        /* vec chart */
+        #vecCvs{display:block;width:100%;border-radius:6px;background:var(--glass);}
+
+        /* benchmark */
+        .bench{display:flex;flex-direction:column;gap:11px;}
+        .brow{display:flex;flex-direction:column;gap:5px;}
+        .blabel{display:flex;justify-content:space-between;font-family:'JetBrains Mono',monospace;font-size:10px;}
+        .btrack{height:5px;background:rgba(255,255,255,0.04);border-radius:3px;overflow:hidden;}
+        .bfill{height:100%;border-radius:3px;transition:width .65s cubic-bezier(.4,0,.2,1);}
+
+        /* layers */
+        .layers{display:flex;flex-direction:column;gap:7px;}
+        .lrow{display:flex;align-items:center;gap:8px;font-family:'JetBrains Mono',monospace;font-size:10px;}
+        .lnum{width:22px;text-align:right;color:var(--gold);}
+        .ltrack{flex:1;height:4px;background:rgba(255,255,255,0.04);border-radius:2px;overflow:hidden;}
+        .lfill{height:100%;background:linear-gradient(90deg,var(--gold),var(--gold-light));border-radius:2px;transition:width .5s ease;}
+        .lcount{width:85px;text-align:right;color:var(--text3);}
+
+        /* doc cards */
+        .doc-list{display:flex;flex-direction:column;gap:8px;}
+        .dcard{background:var(--glass);border:1px solid var(--border);border-radius:8px;padding:12px 14px;animation:fadeUp .22s ease;}
+        .dcard-title{font-size:12.5px;font-weight:500;margin-bottom:4px;color:var(--sage);}
+        .dcard-preview{font-size:10.5px;color:var(--text2);line-height:1.5;margin-bottom:7px;}
+        .dcard-foot{display:flex;justify-content:space-between;align-items:center;}
+        .dcard-words{font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--text3);}
+
+        /* ollama */
+        .ollama-card{background:var(--glass);border:1px solid var(--border);border-radius:8px;padding:13px 15px;font-family:'JetBrains Mono',monospace;font-size:11px;line-height:1.75;}
+        .ollama-card.ok{border-color:rgba(110,231,183,0.18);}
+        .ollama-card.err{border-color:rgba(248,113,113,0.18);}
+
+        /* chat */
+        .chat-history{display:flex;flex-direction:column;gap:12px;}
+        .chat-q{background:var(--gold-dim);border:1px solid var(--gold-border);border-radius:8px;padding:11px 13px;font-size:12.5px;line-height:1.5;align-self:flex-end;max-width:90%;}
+        .chat-a{background:var(--glass);border:1px solid var(--border);border-radius:8px;padding:13px;}
+        .chat-a-label{font-family:'JetBrains Mono',monospace;font-size:8.5px;letter-spacing:0.15em;text-transform:uppercase;color:var(--sage);margin-bottom:7px;}
+        .chat-a-text{font-size:12.5px;line-height:1.75;white-space:pre-wrap;color:var(--text);}
+        .chat-ctx{margin-top:11px;border-top:1px solid var(--border);padding-top:9px;}
+        .chat-ctx-label{font-family:'JetBrains Mono',monospace;font-size:8.5px;letter-spacing:0.1em;color:var(--text3);margin-bottom:7px;}
+        .ctx-chip{display:inline-block;font-family:'JetBrains Mono',monospace;font-size:8.5px;padding:3px 8px;border-radius:12px;margin:2px;background:var(--gold-dim);border:1px solid var(--gold-border);color:var(--gold);cursor:pointer;transition:background .2s;}
+        .ctx-chip:hover{background:rgba(201,168,76,0.28);}
+        .ctx-expand{display:none;font-size:11px;color:var(--text2);line-height:1.55;margin-top:7px;padding:9px;background:rgba(255,255,255,0.02);border-radius:6px;}
+        .thinking{display:flex;align-items:center;gap:9px;font-size:11.5px;color:var(--text2);}
+        .spinner{width:14px;height:14px;border:2px solid var(--border2);border-top-color:var(--gold);border-radius:50%;animation:spin .7s linear infinite;flex-shrink:0;}
+        @keyframes spin{to{transform:rotate(360deg)}}
+        .typing::after{content:'▋';animation:blink 1s step-end infinite;color:var(--gold);}
+        @keyframes blink{50%{opacity:0}}
+
+        /* tooltip */
+        #tip{position:fixed;display:none;background:rgba(6,6,14,0.97);border:1px solid var(--gold-border);backdrop-filter:blur(18px);border-radius:8px;padding:9px 13px;font-size:11.5px;pointer-events:none;max-width:230px;z-index:300;line-height:1.55;}
+
+        /* empty */
+        .empty{font-family:'JetBrains Mono',monospace;font-size:10.5px;color:var(--text3);text-align:center;padding:14px 0;font-style:italic;}
+    </style>
+</head>
+<body>
+
+<div class="bg"></div>
+
+<!-- ══ HEADER ══ -->
+<header>
+    <div class="logo">
+        <div class="logo-mark">
+            <svg viewBox="0 0 19 19" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <polygon points="9.5,1 17,5.5 17,13.5 9.5,18 2,13.5 2,5.5" stroke="rgba(255,255,255,0.9)" stroke-width="1.2" fill="none"/>
+                <circle cx="9.5" cy="9.5" r="2.8" fill="white"/>
+                <line x1="9.5" y1="3.5" x2="9.5" y2="6.7" stroke="white" stroke-width="1.1"/>
+                <line x1="9.5" y1="12.3" x2="9.5" y2="15.5" stroke="white" stroke-width="1.1"/>
+                <line x1="5.5" y1="7.2" x2="3.2" y2="5.8" stroke="white" stroke-width="1.1"/>
+                <line x1="13.5" y1="11.8" x2="15.8" y2="13.2" stroke="white" stroke-width="1.1"/>
+                <line x1="13.5" y1="7.2" x2="15.8" y2="5.8" stroke="white" stroke-width="1.1"/>
+                <line x1="5.5" y1="11.8" x2="3.2" y2="13.2" stroke="white" stroke-width="1.1"/>
+            </svg>
+        </div>
+        <div>
+            <div class="logo-name">RAGForge</div>
+            <div class="logo-tagline">AI Powered Smart Search Engine</div>
+        </div>
+    </div>
+
+    <nav class="nav">
+        <div class="nav-item on"  onclick="switchTab('search')">Search</div>
+        <div class="nav-item"     onclick="switchTab('docs')">Documents</div>
+        <div class="nav-item"     onclick="switchTab('rag')">Ask AI</div>
+        <div class="nav-item"     onclick="runBenchmark()">Benchmark</div>
+    </nav>
+
+    <div class="h-right">
+        <div class="spill warn" id="ollamaBadge"><span class="pip"></span>Ollama</div>
+        <span id="statsLabel">—</span>
+    </div>
+</header>
+
+<!-- ══ BODY ══ -->
+<div class="body">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+
+        <div>
+            <div class="sh"><span class="sh-text">Vector Query</span><div class="sh-line"></div></div>
+            <div style="display:flex;flex-direction:column;gap:8px">
+                <input type="text" id="qInput" placeholder="binary tree, sushi, basketball…"/>
+                <button class="btn-gold" onclick="runSearch()">⚡ &nbsp;Search Vectors</button>
+            </div>
+        </div>
+
+        <div>
+            <div class="sh"><span class="sh-text">Algorithm</span><div class="sh-line"></div></div>
+            <div class="algo-row">
+                <div class="algo-btn on" data-algo="hnsw"      onclick="setAlgo(this)">HNSW</div>
+                <div class="algo-btn"   data-algo="kdtree"     onclick="setAlgo(this)">KD-Tree</div>
+                <div class="algo-btn"   data-algo="bruteforce" onclick="setAlgo(this)">Brute</div>
+            </div>
+        </div>
+
+        <div>
+            <div class="sh"><span class="sh-text">Distance Metric</span><div class="sh-line"></div></div>
+            <select id="metric">
+                <option value="cosine">Cosine Similarity</option>
+                <option value="euclidean">Euclidean Distance</option>
+                <option value="manhattan">Manhattan Distance</option>
+            </select>
+        </div>
+
+        <div>
+            <div class="sh">
+                <span class="sh-text">Top-K &nbsp;<span style="color:var(--gold-light);font-family:'JetBrains Mono',monospace" id="kLabel">5</span></span>
+                <div class="sh-line"></div>
+            </div>
+            <input type="range" id="kSlider" min="1" max="10" value="5"
+                   oninput="document.getElementById('kLabel').textContent=this.value;syncRange(this)">
+        </div>
+
+        <div>
+            <div class="sh"><span class="sh-text">Category Legend</span><div class="sh-line"></div></div>
+            <div class="legend">
+                <div class="leg-row"><div class="leg-dot" style="color:var(--cs);background:var(--cs)"></div>CS / Algorithms</div>
+                <div class="leg-row"><div class="leg-dot" style="color:var(--math);background:var(--math)"></div>Mathematics</div>
+                <div class="leg-row"><div class="leg-dot" style="color:var(--food);background:var(--food)"></div>Food &amp; Cooking</div>
+                <div class="leg-row"><div class="leg-dot" style="color:var(--sports);background:var(--sports)"></div>Sports &amp; Games</div>
+                <div class="leg-row"><div class="leg-dot" style="color:var(--sage);background:var(--sage)"></div>Documents (RAG)</div>
+            </div>
+        </div>
+
+        <div>
+            <div class="sh"><span class="sh-text">Insert Vector</span><div class="sh-line"></div></div>
+            <div style="display:flex;flex-direction:column;gap:7px">
+                <input type="text" id="addMeta" placeholder="Description…"/>
+                <select id="addCat">
+                    <option value="cs">CS / Algorithms</option>
+                    <option value="math">Mathematics</option>
+                    <option value="food">Food &amp; Cooking</option>
+                    <option value="sports">Sports &amp; Games</option>
+                </select>
+                <button class="btn-ghost" onclick="addVector()">+ Insert</button>
+            </div>
+        </div>
+
+    </aside>
+
+    <!-- CENTER CANVAS -->
+    <div class="center"><canvas id="scatter"></canvas></div>
+
+    <!-- RIGHT PANEL -->
+    <div class="right">
+        <div class="tabs">
+            <div class="tab on"  onclick="switchTab('search')">Search</div>
+            <div class="tab"     onclick="switchTab('docs')">Documents</div>
+            <div class="tab"     onclick="switchTab('rag')">Ask AI</div>
+        </div>
+
+        <!-- TAB: SEARCH -->
+        <div class="tab-content on" id="tab-search">
+            <div class="lat-block">
+                <div class="lat-num" id="latBig">—</div>
+                <div class="lat-meta" id="latSub">No query yet</div>
+            </div>
+            <div>
+                <div class="sh"><span class="sh-text">Top Matches</span><div class="sh-line"></div></div>
+                <div class="results" id="results"><div class="empty">Run a search to see results…</div></div>
+            </div>
+            <div>
+                <div class="sh"><span class="sh-text">Query Embedding (16D)</span><div class="sh-line"></div></div>
+                <canvas id="vecCvs" height="72"></canvas>
+            </div>
+            <div id="benchSec" style="display:none">
+                <div class="sh"><span class="sh-text">Algorithm Benchmark</span><div class="sh-line"></div></div>
+                <div class="bench" id="benchBars"></div>
+            </div>
+            <div>
+                <div class="sh"><span class="sh-text">HNSW Graph Layers</span><div class="sh-line"></div></div>
+                <div class="layers" id="layers"><div class="empty">Loading…</div></div>
+            </div>
+        </div>
+
+        <!-- TAB: DOCUMENTS -->
+        <div class="tab-content" id="tab-docs">
+            <div>
+                <div class="sh"><span class="sh-text">Ollama Status</span><div class="sh-line"></div></div>
+                <div class="ollama-card" id="ollamaStatus">Checking…</div>
+            </div>
+            <div>
+                <div class="sh"><span class="sh-text">Insert Document</span><div class="sh-line"></div></div>
+                <div style="display:flex;flex-direction:column;gap:8px">
+                    <input type="text" id="docTitle" placeholder="Document title / topic…"/>
+                    <textarea id="docText" placeholder="Paste your notes, textbook excerpt, lecture content…&#10;&#10;Long text is automatically split into overlapping chunks and embedded via Ollama nomic-embed-text."></textarea>
+                    <button class="btn-sage" id="insertDocBtn" onclick="insertDocument()">⚡ Embed &amp; Insert</button>
+                    <div id="insertStatus" style="font-family:'JetBrains Mono',monospace;font-size:10.5px;color:var(--text2)"></div>
+                </div>
+            </div>
+            <div>
+                <div class="sh">
+                    <span class="sh-text">Stored Docs <span style="color:var(--gold-light);font-family:'JetBrains Mono',monospace;margin-left:5px" id="docCountLabel">0</span></span>
+                    <div class="sh-line"></div>
+                </div>
+                <div class="doc-list" id="docList"><div class="empty">No documents yet. Insert some above.</div></div>
+            </div>
+        </div>
+
+        <!-- TAB: ASK AI -->
+        <div class="tab-content" id="tab-rag">
+            <div>
+                <div class="sh"><span class="sh-text">Ask a Question</span><div class="sh-line"></div></div>
+                <div style="display:flex;flex-direction:column;gap:9px">
+                    <textarea id="ragQuestion" rows="3" placeholder="What is dynamic programming?&#10;Explain the main idea of HNSW.&#10;How does the recipe differ from…"></textarea>
+                    <div style="display:flex;gap:8px">
+                        <select id="ragK" style="width:108px;flex-shrink:0">
+                            <option value="2">Top 2</option>
+                            <option value="3" selected>Top 3</option>
+                            <option value="5">Top 5</option>
+                        </select>
+                        <button class="btn-sage" id="askBtn" onclick="askAI()" style="flex:1">🤖 Ask AI</button>
+                    </div>
+                    <div style="font-family:'JetBrains Mono',monospace;font-size:9.5px;color:var(--text3);font-style:italic">
+                        Uses your inserted documents as context via local LLM.
+                    </div>
+                </div>
+            </div>
+            <div>
+                <div class="sh"><span class="sh-text">Conversation</span><div class="sh-line"></div></div>
+                <div class="chat-history" id="chatHistory">
+                    <div class="empty">Ask a question about your inserted documents…</div>
+                </div>
+            </div>
+        </div>
+
+    </div><!-- end right -->
+</div><!-- end body -->
+
+<div id="tip"></div>
+
+<script>
+    const API='http://'+location.hostname+':'+(location.port||8080);
+    const DIMS=16;
+    const COL={cs:'#34d4e8',math:'#b48af7',food:'#f5c842',sports:'#6ee7b7',doc:'#6ee7b7',default:'#94a3b8'};
+    const DIM_COL=['#34d4e8','#34d4e8','#34d4e8','#34d4e8','#b48af7','#b48af7','#b48af7','#b48af7',
+                   '#f5c842','#f5c842','#f5c842','#f5c842','#6ee7b7','#6ee7b7','#6ee7b7','#6ee7b7'];
+    let allItems=[],pcaPoints=[],hitIds=new Set(),queryPt=null;
+    let hoverItem=null,pulse=0,selAlgo='hnsw',searchResults=[];
+
+    function syncRange(el){
+      const p=(el.value-el.min)/(el.max-el.min)*100;
+      el.style.background='linear-gradient(90deg,#c9a84c '+p+'%,rgba(255,255,255,0.08) '+p+'%)';
+    }
+    window.addEventListener('load',()=>syncRange(document.getElementById('kSlider')));
+
+    function switchTab(name){
+      document.querySelectorAll('.tab').forEach((t,i)=>{const ns=['search','docs','rag'];t.classList.toggle('on',ns[i]===name);});
+      document.querySelectorAll('.nav-item').forEach((n,i)=>{const ns=['search','docs','rag','bench'];n.classList.toggle('on',ns[i]===name);});
+      document.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('on'));
+      const tc=document.getElementById('tab-'+name);if(tc)tc.classList.add('on');
+      if(name==='docs')loadDocList();
+    }
+
+    const KW={
+      cs:['algorithm','data','tree','graph','array','linked','hash','stack','queue','sort','binary','dynamic','programming','recursion','complexity','pointer','node','search','insert','bfs','dfs','heap','trie'],
+      math:['calculus','matrix','probability','theorem','integral','derivative','linear','algebra','equation','function','prime','modular','combinatorics','permutation','eigenvalue','statistics','proof'],
+      food:['food','pizza','sushi','ramen','pasta','recipe','cook','eat','restaurant','dish','ingredient','flavor','spice','noodle','bread','croissant','taco','fish','rice','soup'],
+      sports:['sport','basketball','football','tennis','chess','swim','game','play','score','team','athlete','competition','match','tournament','olympic','dribble','tackle','serve']
+    };
+    function textToEmbedding(text){
+      const t=text.toLowerCase(),ws=t.split(/\s+/),s={cs:0,math:0,food:0,sports:0};
+      for(const w of ws)for(const[cat,kws]of Object.entries(KW))for(const kw of kws)if(w.includes(kw)||kw.startsWith(w)){s[cat]+=0.35;break;}
+      const mx=Math.max(...Object.values(s),0.01),n=v=>Math.min(v/mx*0.88,0.94),jitter=()=>(Math.random()-.5)*.04;
+      const emb=new Array(16).fill(0.08);
+      const fill=(i,score)=>{if(score<.01)return;const b=n(score);emb[i]=Math.max(.05,b+jitter());emb[i+1]=Math.max(.05,b+jitter());emb[i+2]=Math.max(.05,b*.92+jitter());emb[i+3]=Math.max(.05,b*.87+jitter());};
+      fill(0,s.cs);fill(4,s.math);fill(8,s.food);fill(12,s.sports);return emb;
+    }
+
+    function pca2D(embs){
+      const n=embs.length,d=embs[0].length;
+      if(n<2)return embs.map(()=>[0,0]);
+      const mean=new Array(d).fill(0);
+      for(const e of embs)for(let i=0;i<d;i++)mean[i]+=e[i]/n;
+      const X=embs.map(e=>e.map((v,i)=>v-mean[i]));
+      function powerIter(X,excl){
+        let v=new Array(d).fill(0).map(()=>Math.random()-.5);
+        if(excl){let dot=v.reduce((s,vi,i)=>s+vi*excl[i],0);v=v.map((vi,i)=>vi-dot*excl[i]);}
+        let nrm=Math.sqrt(v.reduce((s,vi)=>s+vi*vi,0));v=v.map(vi=>vi/nrm);
+        for(let it=0;it<200;it++){
+          const Xv=X.map(xi=>xi.reduce((s,xij,j)=>s+xij*v[j],0));
+          const nv=new Array(d).fill(0);
+          for(let k=0;k<n;k++)for(let j=0;j<d;j++)nv[j]+=X[k][j]*Xv[k];
+          if(excl){let dot=nv.reduce((s,vi,i)=>s+vi*excl[i],0);for(let i=0;i<d;i++)nv[i]-=dot*excl[i];}
+          nrm=Math.sqrt(nv.reduce((s,vi)=>s+vi*vi,0));if(nrm<1e-10)break;
+          const prev=v.slice();v=nv.map(vi=>vi/nrm);
+          if(v.reduce((s,vi,i)=>s+(vi-prev[i])**2,0)<1e-12)break;
+        }
+        return v;
+      }
+      const pc1=powerIter(X,null),pc2=powerIter(X,pc1);
+      return X.map(x=>[x.reduce((s,v,i)=>s+v*pc1[i],0),x.reduce((s,v,i)=>s+v*pc2[i],0)]);
+    }
+
+    const sc=document.getElementById('scatter'),ctx=sc.getContext('2d');
+    let bounds={minX:-1,maxX:1,minY:-1,maxY:1};
+    function resize(){const r=sc.parentElement.getBoundingClientRect();sc.width=r.width;sc.height=r.height;}
+    window.addEventListener('resize',resize);
+
+    function w2c(wx,wy){
+      const P=70,W=sc.width,H=sc.height,rx=bounds.maxX-bounds.minX||1,ry=bounds.maxY-bounds.minY||1;
+      return[P+((wx-bounds.minX)/rx)*(W-2*P),H-P-((wy-bounds.minY)/ry)*(H-2*P)];
+    }
+
+    function drawFrame(){
+      const W=sc.width,H=sc.height;
+      ctx.clearRect(0,0,W,H);
+      const bg=ctx.createRadialGradient(W*.38,H*.5,0,W*.38,H*.5,W*.9);
+      bg.addColorStop(0,'#0e0d1a');bg.addColorStop(1,'#05050e');
+      ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+
+      ctx.strokeStyle='rgba(201,168,76,0.038)';ctx.lineWidth=1;
+      for(let i=0;i<=12;i++){
+        const tx=70+(i/12)*(W-140),ty=70+(i/12)*(H-140);
+        ctx.beginPath();ctx.moveTo(tx,70);ctx.lineTo(tx,H-70);ctx.stroke();
+        ctx.beginPath();ctx.moveTo(70,ty);ctx.lineTo(W-70,ty);ctx.stroke();
+      }
+
+      ctx.fillStyle='rgba(201,168,76,0.18)';ctx.font='10px "JetBrains Mono",monospace';
+      ctx.textAlign='center';ctx.fillText('PC₁ →',W/2,H-18);
+      ctx.save();ctx.translate(20,H/2+38);ctx.rotate(-Math.PI/2);ctx.fillText('PC₂ →',0,0);ctx.restore();
+      ctx.fillStyle='rgba(201,168,76,0.1)';ctx.font='500 11px "Montserrat",sans-serif';
+      ctx.textAlign='left';ctx.fillText('2D PCA Projection  ·  Semantic Space',80,30);
+
+      if(queryPt&&hitIds.size>0){
+        const[qx,qy]=w2c(queryPt.x,queryPt.y);
+        for(const pt of pcaPoints){
+          if(!hitIds.has(pt.item.id))continue;
+          const[px,py]=w2c(pt.x,pt.y);
+          const lg=ctx.createLinearGradient(qx,qy,px,py);
+          lg.addColorStop(0,'rgba(201,168,76,0.38)');lg.addColorStop(1,'rgba(201,168,76,0.05)');
+          ctx.strokeStyle=lg;ctx.lineWidth=1;ctx.setLineDash([5,5]);
+          ctx.beginPath();ctx.moveTo(qx,qy);ctx.lineTo(px,py);ctx.stroke();
+          ctx.setLineDash([]);
+        }
+      }
+
+      for(const pt of pcaPoints){
+        const[cx,cy]=w2c(pt.x,pt.y);
+        const col=COL[pt.item.category]||COL.default;
+        const isHit=hitIds.has(pt.item.id),r=isHit?10:7;
+        const grd=ctx.createRadialGradient(cx,cy,0,cx,cy,r*4);
+        grd.addColorStop(0,col+(isHit?'52':'28'));grd.addColorStop(1,'transparent');
+        ctx.beginPath();ctx.arc(cx,cy,r*4,0,2*Math.PI);ctx.fillStyle=grd;ctx.fill();
+        if(isHit){
+          const pr=r+7+Math.sin(pulse)*3.5;
+          ctx.beginPath();ctx.arc(cx,cy,pr,0,2*Math.PI);ctx.strokeStyle=col+'55';ctx.lineWidth=1.5;ctx.stroke();
+          ctx.beginPath();ctx.arc(cx,cy,r+2,0,2*Math.PI);ctx.strokeStyle='rgba(201,168,76,0.38)';ctx.lineWidth=1;ctx.stroke();
+        }
+        ctx.beginPath();ctx.arc(cx,cy,r,0,2*Math.PI);ctx.fillStyle=col;ctx.fill();
+        ctx.beginPath();ctx.arc(cx-r*.26,cy-r*.28,r*.3,0,2*Math.PI);ctx.fillStyle='rgba(255,255,255,0.4)';ctx.fill();
+        if(hoverItem&&hoverItem.id===pt.item.id){ctx.beginPath();ctx.arc(cx,cy,r+5,0,2*Math.PI);ctx.strokeStyle=col;ctx.lineWidth=1.5;ctx.stroke();}
+      }
+
+      if(queryPt){
+        const[qx,qy]=w2c(queryPt.x,queryPt.y);
+        const sg=ctx.createRadialGradient(qx,qy,0,qx,qy,26);
+        sg.addColorStop(0,'rgba(201,168,76,0.38)');sg.addColorStop(1,'transparent');
+        ctx.beginPath();ctx.arc(qx,qy,26,0,2*Math.PI);ctx.fillStyle=sg;ctx.fill();
+        ctx.save();ctx.translate(qx,qy);
+        ctx.shadowColor='rgba(201,168,76,0.85)';ctx.shadowBlur=18;
+        ctx.beginPath();
+        for(let i=0;i<10;i++){const a=(i*Math.PI/5)-Math.PI/2,rr=i%2===0?14:5.5;if(i===0)ctx.moveTo(Math.cos(a)*rr,Math.sin(a)*rr);else ctx.lineTo(Math.cos(a)*rr,Math.sin(a)*rr);}
+        ctx.closePath();ctx.fillStyle='#e8c96d';ctx.fill();
+        ctx.shadowBlur=0;ctx.restore();
+        ctx.fillStyle='rgba(201,168,76,0.55)';ctx.font='10px "JetBrains Mono",monospace';
+        ctx.textAlign='left';ctx.fillText('query',qx+18,qy+4);
+      }
+
+      if(!pcaPoints.length){
+        ctx.fillStyle='rgba(201,168,76,0.14)';ctx.font='13px "JetBrains Mono",monospace';
+        ctx.textAlign='center';ctx.fillText('Connecting to VectorDB…',W/2,H/2);ctx.textAlign='left';
+      }
+      pulse+=0.045;requestAnimationFrame(drawFrame);
+    }
+
+    sc.addEventListener('mousemove',e=>{
+      const rect=sc.getBoundingClientRect(),mx=e.clientX-rect.left,my=e.clientY-rect.top;
+      hoverItem=null;let best=18;
+      for(const pt of pcaPoints){const[cx,cy]=w2c(pt.x,pt.y),d=Math.hypot(mx-cx,my-cy);if(d<best){best=d;hoverItem=pt.item;}}
+      const tip=document.getElementById('tip');
+      if(hoverItem){
+        const col=COL[hoverItem.category]||COL.default;
+        tip.style.display='block';tip.style.left=(e.clientX+16)+'px';tip.style.top=(e.clientY-10)+'px';
+        tip.innerHTML='<span style="color:'+col+';font-family:\'JetBrains Mono\',monospace;font-size:9px;letter-spacing:0.1em;text-transform:uppercase">['+hoverItem.category+']</span><br><span style="font-size:12px;color:var(--text)">'+hoverItem.metadata+'</span>';
+      }else tip.style.display='none';
+    });
+    sc.addEventListener('mouseleave',()=>{hoverItem=null;document.getElementById('tip').style.display='none';});
+
+    async function loadItems(){
+      try{
+        const r=await fetch(API+'/items');allItems=await r.json();
+        if(allItems.length>=2){
+          const coords=pca2D(allItems.map(v=>v.embedding));
+          pcaPoints=allItems.map((item,i)=>({x:coords[i][0],y:coords[i][1],item}));
+          let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
+          for(const p of pcaPoints){x0=Math.min(x0,p.x);x1=Math.max(x1,p.x);y0=Math.min(y0,p.y);y1=Math.max(y1,p.y);}
+          const px=(x1-x0)*.18||.1,py=(y1-y0)*.18||.1;
+          bounds={minX:x0-px,maxX:x1+px,minY:y0-py,maxY:y1+py};
+        }
+        document.getElementById('statsLabel').textContent=allItems.length+' vectors · '+DIMS+'D';
+      }catch(_){}
+    }
+
+    function setAlgo(el){document.querySelectorAll('.algo-btn').forEach(b=>b.classList.remove('on'));el.classList.add('on');selAlgo=el.dataset.algo;}
+
+    async function runSearch(){
+      const text=document.getElementById('qInput').value.trim();if(!text)return;
+      const emb=textToEmbedding(text),k=parseInt(document.getElementById('kSlider').value),metric=document.getElementById('metric').value;
+      try{
+        const r=await fetch(API+'/search?v='+emb.join(',')+'&k='+k+'&metric='+metric+'&algo='+selAlgo),data=await r.json();
+        searchResults=data.results||[];hitIds=new Set(searchResults.map(r=>r.id));
+        const us=data.latencyUs||0;
+        document.getElementById('latBig').innerHTML=us<1000?us+'<span class="lat-unit">μs</span>':(us/1000).toFixed(2)+'<span class="lat-unit">ms</span>';
+        document.getElementById('latSub').textContent=selAlgo.toUpperCase()+'  ·  '+metric+'  ·  k='+k;
+        if(searchResults.length>0){
+          const allEmbs=allItems.map(v=>v.embedding);allEmbs.push(emb);
+          const coords=pca2D(allEmbs);queryPt={x:coords[coords.length-1][0],y:coords[coords.length-1][1]};
+          pcaPoints=allItems.map((item,i)=>({x:coords[i][0],y:coords[i][1],item}));
+          let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
+          for(const p of pcaPoints){x0=Math.min(x0,p.x);x1=Math.max(x1,p.x);y0=Math.min(y0,p.y);y1=Math.max(y1,p.y);}
+          if(queryPt){x0=Math.min(x0,queryPt.x);x1=Math.max(x1,queryPt.x);y0=Math.min(y0,queryPt.y);y1=Math.max(y1,queryPt.y);}
+          const px=(x1-x0)*.18||.1,py=(y1-y0)*.18||.1;
+          bounds={minX:x0-px,maxX:x1+px,minY:y0-py,maxY:y1+py};
+        }
+        renderResults(searchResults);drawVecChart(emb);switchTab('search');
+      }catch(_){alert('Cannot reach server — is it running?');}
+    }
+    document.getElementById('qInput').addEventListener('keydown',e=>{if(e.key==='Enter')runSearch();});
+
+    function renderResults(results){
+      if(!results||!results.length){document.getElementById('results').innerHTML='<div class="empty">No results found</div>';return;}
+      document.getElementById('results').innerHTML=results.map((r,i)=>{
+        const col=COL[r.category]||COL.default;
+        return'<div class="rcard" onmouseenter="hoverItem={id:'+r.id+'}" onmouseleave="hoverItem=null">'+
+          '<div class="rrank">#'+(i+1)+' nearest neighbor</div>'+
+          '<div class="rmeta">'+r.metadata+'</div>'+
+          '<div class="rfoot">'+
+            '<span class="rcat" style="background:'+col+'18;color:'+col+';border:1px solid '+col+'44">'+r.category+'</span>'+
+            '<span class="rdist">'+r.distance.toFixed(5)+'</span>'+
+            '<button class="del" onclick="deleteItem('+r.id+')">✕</button>'+
+          '</div></div>';
+      }).join('');
+    }
+
+    function drawVecChart(emb){
+      const vc=document.getElementById('vecCvs'),W=vc.parentElement.clientWidth;
+      vc.width=W;const vx=vc.getContext('2d');vx.clearRect(0,0,W,72);
+      const bw=(W-4)/DIMS;
+      for(let i=0;i<DIMS;i++){
+        const h=emb[i]*56,x=2+i*bw,col=DIM_COL[i];
+        vx.fillStyle=col+'18';vx.fillRect(x+1,2,bw-2,66);
+        vx.shadowColor=col;vx.shadowBlur=6;vx.fillStyle=col+'cc';vx.fillRect(x+1,60-h,bw-2,h+2);vx.shadowBlur=0;
+      }
+      vx.font='8px "JetBrains Mono",monospace';vx.textAlign='center';
+      [['CS',0],['Math',4],['Food',8],['Sport',12]].forEach(([l,gi],i)=>{vx.fillStyle=Object.values(COL)[i]+'99';vx.fillText(l,2+(gi+1.5)*bw,70);});
+      vx.textAlign='left';
+    }
+
+    async function runBenchmark(){
+      const text=document.getElementById('qInput').value.trim()||'binary tree algorithm';
+      const emb=textToEmbedding(text),metric=document.getElementById('metric').value;
+      try{
+        const r=await fetch(API+'/benchmark?v='+emb.join(',')+'&k=5&metric='+metric);
+        const d=await r.json();
+        document.getElementById('benchSec').style.display='block';
+        const mx=Math.max(d.bruteforceUs,d.kdtreeUs,d.hnswUs,1);
+        document.getElementById('benchBars').innerHTML=[
+          {lbl:'Brute Force',us:d.bruteforceUs,col:'#f87171'},
+          {lbl:'KD-Tree',us:d.kdtreeUs,col:'#34d4e8'},
+          {lbl:'HNSW',us:d.hnswUs,col:'#c9a84c'},
+        ].map(({lbl,us,col})=>{
+          const pct=Math.max((us/mx)*100,2),disp=us<1000?us+' μs':(us/1000).toFixed(2)+' ms';
+          return'<div class="brow"><div class="blabel"><span style="color:'+col+'">'+lbl+'</span><span style="color:var(--text3)">'+disp+'</span></div>'+
+            '<div class="btrack"><div class="bfill" style="width:'+pct+'%;background:linear-gradient(90deg,'+col+'70,'+col+')"></div></div></div>';
+        }).join('');
+        switchTab('search');
+      }catch(_){}
+    }
+
+    async function loadHNSW(){
+      try{
+        const r=await fetch(API+'/hnsw-info'),d=await r.json();
+        const maxN=d.nodesPerLayer[0]||1;
+        document.getElementById('layers').innerHTML=d.nodesPerLayer.map((cnt,lyr)=>{
+          const pct=Math.max((cnt/maxN)*100,2),edg=d.edgesPerLayer[lyr]||0;
+          return'<div class="lrow"><div class="lnum">L'+lyr+'</div><div class="ltrack"><div class="lfill" style="width:'+pct+'%"></div></div><div class="lcount">'+cnt+'n · '+edg+'e</div></div>';
+        }).join('')||'<div class="empty">Empty graph</div>';
+      }catch(_){}
+    }
+
+    async function addVector(){
+      const meta=document.getElementById('addMeta').value.trim(),cat=document.getElementById('addCat').value;
+      if(!meta)return;const emb=textToEmbedding(meta+' '+cat);
+      try{await fetch(API+'/insert',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({metadata:meta,category:cat,embedding:emb})});document.getElementById('addMeta').value='';await loadItems();loadHNSW();}catch(_){}
+    }
+
+    async function deleteItem(id){
+      try{await fetch(API+'/delete/'+id,{method:'DELETE'});searchResults=searchResults.filter(r=>r.id!==id);hitIds.delete(id);renderResults(searchResults);await loadItems();loadHNSW();}catch(_){}
+    }
+
+    async function checkOllamaStatus(){
+      try{
+        const r=await fetch(API+'/status'),d=await r.json();
+        const badge=document.getElementById('ollamaBadge'),box=document.getElementById('ollamaStatus');
+        if(d.ollamaAvailable){
+          badge.className='spill ok';badge.innerHTML='<span class="pip"></span>Ollama Online';
+          box.className='ollama-card ok';
+          box.innerHTML='<span style="color:var(--sage)">● Online</span><br>Embed: <span style="color:var(--gold)">'+d.embedModel+'</span><br>Generate: <span style="color:var(--gold)">'+d.genModel+'</span><br>Dims: <span style="color:var(--text2)">'+(d.docDims||'(first insert sets this)')+'</span><br>Documents: <span style="color:var(--text)">'+d.docCount+'</span>';
+        }else{
+          badge.className='spill err';badge.innerHTML='<span class="pip"></span>Ollama Offline';
+          box.className='ollama-card err';
+          box.innerHTML='<span style="color:var(--rose)">● Offline</span><br><br>To enable RAG features:<br><span style="color:var(--text2)">1. Install from ollama.com<br>2. ollama pull nomic-embed-text<br>3. ollama pull llama3.2</span>';
+        }
+      }catch(_){}
+    }
+
+    async function insertDocument(){
+      const title=document.getElementById('docTitle').value.trim(),text=document.getElementById('docText').value.trim();
+      const btn=document.getElementById('insertDocBtn'),status=document.getElementById('insertStatus');
+      if(!title||!text){status.textContent='⚠ Need both a title and text.';return;}
+      btn.disabled=true;btn.textContent='Embedding…';
+      status.innerHTML='<span style="color:var(--text2)">Calling Ollama nomic-embed-text…</span>';
+      try{
+        const r=await fetch(API+'/doc/insert',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title,text})});
+        const d=await r.json();
+        if(d.error){status.innerHTML='<span style="color:var(--rose)">✗ '+d.error+'</span>';}
+        else{
+          status.innerHTML='<span style="color:var(--sage)">✓ Inserted '+d.chunks+' chunk(s) · '+d.dims+'D embeddings</span>';
+          document.getElementById('docTitle').value='';document.getElementById('docText').value='';
+          fetch(API+'/insert',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({metadata:title,category:'doc',embedding:textToEmbedding(title+' '+text)})}).then(()=>loadItems().then(loadHNSW));
+          loadDocList();checkOllamaStatus();
+        }
+      }catch(_){status.innerHTML='<span style="color:var(--rose)">✗ Server error</span>';}
+      btn.disabled=false;btn.textContent='⚡ Embed & Insert';
+    }
+
+    async function loadDocList(){
+      try{
+        const r=await fetch(API+'/doc/list'),docs=await r.json();
+        document.getElementById('docCountLabel').textContent=docs.length;
+        if(!docs.length){document.getElementById('docList').innerHTML='<div class="empty">No documents yet.</div>';return;}
+        document.getElementById('docList').innerHTML=docs.map(d=>'<div class="dcard"><div class="dcard-title">'+d.title+'</div><div class="dcard-preview">'+d.preview+'</div><div class="dcard-foot"><span class="dcard-words">'+d.words+' words</span><button class="del" onclick="deleteDoc('+d.id+')">✕</button></div></div>').join('');
+      }catch(_){}
+    }
+    async function deleteDoc(id){try{await fetch(API+'/doc/delete/'+id,{method:'DELETE'});loadDocList();checkOllamaStatus();}catch(_){}}
+
+    document.getElementById('ragQuestion').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.ctrlKey)askAI();});
+
+    async function askAI(){
+      const question=document.getElementById('ragQuestion').value.trim();if(!question)return;
+      const k=parseInt(document.getElementById('ragK').value),btn=document.getElementById('askBtn');
+      btn.disabled=true;btn.textContent='Thinking…';
+      const history=document.getElementById('chatHistory');history.innerHTML='';
+      const qDiv=document.createElement('div');qDiv.className='chat-q';qDiv.textContent=question;history.appendChild(qDiv);
+      const thinkDiv=document.createElement('div');thinkDiv.className='thinking';
+      thinkDiv.innerHTML='<div class="spinner"></div>Retrieving context &amp; generating answer…';
+      history.appendChild(thinkDiv);history.scrollTop=history.scrollHeight;
+
+      fetch(API+'/doc/search',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question,k})})
+        .then(res=>res.json()).then(data=>{
+          if(data.contexts&&data.contexts.length>0){
+            hitIds=new Set();let sx=0,sy=0,sw=0;
+            data.contexts.forEach((ctx,i)=>{const pt=pcaPoints.find(p=>p.item.category==='doc'&&ctx.title.startsWith(p.item.metadata));if(pt){hitIds.add(pt.item.id);const w=1/(i+1);sx+=pt.x*w;sy+=pt.y*w;sw+=w;}});
+            if(sw>0)queryPt={x:sx/sw,y:sy/sw};
+          }
+        }).catch(()=>{});
+
+      try{
+        const r=await fetch(API+'/doc/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question,k})});
+        const d=await r.json();thinkDiv.remove();
+        const aDiv=document.createElement('div');aDiv.className='chat-a';
+        if(d.error){
+          aDiv.innerHTML='<div class="chat-a-label">Error</div><div class="chat-a-text" style="color:var(--rose)">'+d.error+'</div>';
+        }else{
+          aDiv.innerHTML='<div class="chat-a-label">🤖 '+(d.model||'LLM')+'</div>'+
+            '<div class="chat-a-text" id="typeTarget"></div>'+
+            '<div class="chat-ctx"><div class="chat-ctx-label">Retrieved context ('+d.contexts.length+' chunks)</div>'+
+            d.contexts.map((c,i)=>'<span class="ctx-chip" onclick="toggleCtx('+i+')">#'+(i+1)+' '+c.title+' · '+c.distance.toFixed(3)+'</span><div class="ctx-expand" id="ctx-'+i+'">'+c.text+'</div>').join('')+'</div>';
+          history.appendChild(aDiv);
+          const target=aDiv.querySelector('#typeTarget');target.classList.add('typing');
+          const full=d.answer;let i=0;
+          const timer=setInterval(()=>{if(i>=full.length){clearInterval(timer);target.classList.remove('typing');return;}target.textContent+=full.slice(i,i+3);i+=3;history.scrollTop=history.scrollHeight;},18);
+        }
+        if(d.error)history.appendChild(aDiv);
+      }catch(e){
+        thinkDiv.remove();const err=document.createElement('div');err.className='chat-a';
+        err.innerHTML='<div class="chat-a-label">Error</div><div class="chat-a-text" style="color:var(--rose)">Server error — is the backend running?</div>';
+        history.appendChild(err);
+      }
+      document.getElementById('ragQuestion').value='';btn.disabled=false;btn.textContent='🤖 Ask AI';
+      history.scrollTop=history.scrollHeight;
+    }
+
+    function toggleCtx(i){const el=document.getElementById('ctx-'+i);el.style.display=el.style.display==='block'?'none':'block';}
+
+    resize();drawFrame();loadItems().then(loadHNSW);checkOllamaStatus();
+</script>
+</body>
+</html>
